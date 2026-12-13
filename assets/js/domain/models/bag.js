@@ -21,8 +21,8 @@ export class Bag {
      * @param {Iterable<string>} items 
      * @param {object} meta 
      */
-    constructor(name, items, meta = {}) {
-        this.id = _nextId++;
+    constructor(name, items, meta = {}, id = _nextId++) {
+        this.id = id;
         this.name = name || `bag#${this.id}`;
         this.items = new Set(items || []);
         this.meta = Object.assign({}, meta);

@@ -25,7 +25,7 @@ import {
 
 export async function filterLength(items, { min, max }, hooks) {
     return processWithBatching(items, w => {
-        const len = normNFKC(w).length;
+        const len = [...normNFKC(w)].length;
         return (len >= min && len <= max) ? w : null;
     }, hooks);
 }
@@ -163,8 +163,7 @@ export async function filterUnicodeProperty(items, { property, invert }, hooks) 
     try {
         re = new RegExp(`\\p{${property}}`, 'u');
     } catch (e) {
-        // Invalid property expression: treat as no-op (empty result) rather than throwing.
-        return new Set();
+        throw new Error('Unicode プロパティを確認してください');
     }
 
     return processWithBatching(items, w => {
@@ -213,7 +212,7 @@ export async function filterCharAt(items, { index, char }, hooks) {
     if (c.length === 0) return new Set();
 
     return processWithBatching(items, w => {
-        const s = normNFKC(w);
+        const s = [...normNFKC(w)];
         const idx = index < 0 ? (s.length + index) : index;
         if (idx < 0 || idx >= s.length) return null;
         return (s[idx] === c) ? w : null;
@@ -221,10 +220,11 @@ export async function filterCharAt(items, { index, char }, hooks) {
 }
 
 function ngramsOf(s, n) {
+    s = [...s];
     const out = new Set();
     if (!Number.isInteger(n) || n <= 0) return out;
     if (s.length < n) return out;
-    for (let i = 0; i <= s.length - n; i++) out.add(s.slice(i, i + n));
+    for (let i = 0; i <= s.length - n; i++) out.add(s.slice(i, i + n).join(''));
     return out;
 }
 

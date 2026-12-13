@@ -57,6 +57,7 @@ export class BagRegistry {
             op: 'clone',
             src: src.id
         });
+        delete clonedMeta.recipe;
         delete clonedMeta.reapply_status;
         delete clonedMeta.reapply_error;
         const clone = new Bag(`${src.name}${nameSuffix}`, Array.from(src.items), clonedMeta);
@@ -89,7 +90,7 @@ export class BagRegistry {
     serialize() {
         return {
             nextId: getNextId(),
-            bags: this._bags.map(b => ({
+            bags: this._bags.filter(b => b.status === 'ready').map(b => ({
                 id: b.id,
                 name: b.name,
                 items: Array.from(b.items),
@@ -115,8 +116,7 @@ export class BagRegistry {
         }
 
         this._bags = snapshot.bags.map(data => {
-            const bag = new Bag(data.name, data.items, Object.assign({}, data.meta));
-            bag.id = data.id;
+            const bag = new Bag(data.name, data.items, data.meta, data.id);
             // Ensure internal size reflects items size if meta mismatch
             bag.meta.size = bag.items.size;
             return bag;

@@ -1,61 +1,36 @@
-/**
- * @fileoverview Thin wrapper to offload kana normalization to a Web Worker.
- * @summary Sends batches to `assets/js/workers/hiragana-worker.js` and streams back chunks.
- */
+const url = new URL('../workers/hiragana-worker.js', import.meta.url);
+let worker;
+let serial = 0;
 
-const WORKER_URL = new URL('../workers/hiragana-worker.js', import.meta.url);
-let worker = null;
-let requestId = 0;
-const inflight = new Map();
-
-function ensureWorker() {
-    if (worker) return worker;
-    worker = new Worker(WORKER_URL);
-    worker.onmessage = (evt) => {
-        const { id, type, chunk, message } = evt.data || {};
-        const pending = inflight.get(id);
-        if (!pending) return;
-        if (type === 'chunk') {
-            pending.onChunk?.(chunk || []);
-        } else if (type === 'done') {
-            pending.resolve();
-            inflight.delete(id);
-        } else if (type === 'error') {
-            pending.reject(new Error(message || 'Worker error'));
-            inflight.delete(id);
+// The workspace serializes commands. Reuse the initialized dictionary on
+// success but allow a fresh load after an unavailable CDN or network timeout.
+export function convertInWorker(items, target, { onChunk, chunkSize = 500 } = {}) {
+    return new Promise((resolve, reject) => {
+        worker ??= new Worker(url);
+        const id = ++serial;
+        let timeout;
+        function finish(error) {
+            clearTimeout(timeout);
+            worker.onmessage = worker.onerror = null;
+            if (error) {
+                worker.terminate();
+                worker = null;
+                reject(new Error('読み変換用の辞書を読み込めません。通信環境を確認して再実行してください。'));
+            } else resolve();
         }
-    };
-    worker.onerror = (err) => {
-        // Fail all pending requests so caller can fallback gracefully.
-        for (const [id, pending] of inflight.entries()) {
-            pending.reject(err);
-            inflight.delete(id);
+        function watch() {
+            clearTimeout(timeout);
+            timeout = setTimeout(() => finish(true), 60000);
         }
-    };
-    return worker;
-}
-
-/**
- * Converts items to kana in the worker.
- * @param {Iterable<string>} items
- * @param {'hiragana'|'katakana'} target
- * @param {{onChunk?: function(Array<string>):void, chunkSize?: number}} opts
- */
-export async function convertInWorker(items, target = 'hiragana', opts = {}) {
-    const w = ensureWorker();
-    const id = `hiragana-${++requestId}`;
-    const { onChunk, chunkSize = 4000 } = opts;
-
-    const promise = new Promise((resolve, reject) => {
-        inflight.set(id, { resolve, reject, onChunk });
+        worker.onerror = event => { event.preventDefault(); finish(true); };
+        worker.onmessage = ({ data }) => {
+            if (data.id !== id) return;
+            if (data.type === 'chunk') {
+                watch();
+                onChunk(data.chunk);
+            } else finish(data.type !== 'done');
+        };
+        watch();
+        worker.postMessage({ id, target, chunkSize, items: Array.from(items) });
     });
-
-    w.postMessage({
-        id,
-        target,
-        chunkSize,
-        items: Array.from(items)
-    });
-
-    return promise;
 }
