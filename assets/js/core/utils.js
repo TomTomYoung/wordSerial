@@ -60,7 +60,6 @@ export function mulberry32(a) {
  * @returns {Promise<Set<any>>}
  */
 export async function processWithBatching(items, processFn, { yielder, batchSize = 200, onChunk = null, concurrency = 5 } = {}) {
-    console.log(`[processWithBatching] Start. Items size: ${items instanceof Set ? items.size : items.length}, BatchSize: ${batchSize}, Concurrency: ${concurrency}`);
     const out = new Set();
     let chunkBuffer = [];
 
@@ -76,22 +75,13 @@ export async function processWithBatching(items, processFn, { yielder, batchSize
 
     for (let i = 0; i < itemsArray.length; i += batchSize) {
         const batch = itemsArray.slice(i, i + batchSize);
-        // console.log(`[processWithBatching] Processing batch ${i / batchSize + 1}, items ${i}-${i + batch.length}`);
 
         // Process batch with limited concurrency
         for (let j = 0; j < batch.length; j += concurrency) {
             const concurrentBatch = batch.slice(j, j + concurrency);
 
-            const results = await Promise.all(concurrentBatch.map(async (item) => {
-                try {
-                    return await processFn(item);
-                } catch (e) {
-                    console.error("Item processing error:", e);
-                    return null;
-                }
-            }));
+            const results = await Promise.all(concurrentBatch.map(item => processFn(item)));
 
-            // Collect results
             for (const res of results) {
                 if (res !== null && res !== undefined) {
                     if (res instanceof Set || Array.isArray(res)) {

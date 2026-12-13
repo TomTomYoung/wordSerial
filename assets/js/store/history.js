@@ -33,20 +33,14 @@ function notifyUpdate() {
 }
 
 export function captureState() {
-    // Only capture if changed? For now, naive.
     const snapshot = REG.serialize();
-    if (historyIndex >= 0) {
-        // Simple check to avoid duplicates if called redundantly
-        // (Assuming simple serialization comparison is cheap enough vs deep check)
-        // Actually, just push.
-    }
-
     // Truncate future
     if (historyIndex < history.length - 1) {
         history.splice(historyIndex + 1);
     }
 
     history.push(snapshot);
+    if (history.length > 31) history.shift();
     historyIndex = history.length - 1;
     notifyUpdate();
 }

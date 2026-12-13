@@ -24,11 +24,11 @@ import { normNFKC } from './text.js';
 export async function ngrams(items, { n }, hooks) {
     const size = Number.isFinite(n) ? Math.max(1, n) : 1;
     return processWithBatching(items, w => {
-        const norm = normNFKC(w);
+        const norm = [...normNFKC(w)];
         const res = [];
         if (norm && norm.length >= size) {
             for (let i = 0; i <= norm.length - size; i += 1) {
-                res.push(norm.slice(i, i + size));
+                res.push(norm.slice(i, i + size).join(''));
             }
         }
         return res;

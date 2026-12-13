@@ -47,11 +47,11 @@ export async function symmetricDifference(itemsA, { itemsB }, hooks) {
     // to combine results efficiently.
 
     await processWithBatching(itemsA, w => {
-        if (!itemsB.has(w)) out.add(w);
+        if (!itemsB.has(w)) { out.add(w); return w; }
     }, hooks);
 
     await processWithBatching(itemsB, w => {
-        if (!itemsA.has(w)) out.add(w);
+        if (!itemsA.has(w)) { out.add(w); return w; }
     }, hooks);
 
     return out;

@@ -1,116 +1,64 @@
-/**
- * @fileoverview Import Panel Logic.
- * @summary Handles user interactions in the Import tab.
- * @description
- * Wires up file selection, upload, and text paste events to create new Bags.
- *
- * @module ui/panels/import
- * @requires ui/dom
- * @requires infra/file-loader
- * @requires domain/models/bag
- * @requires domain/models/registry
- * @requires ui/components/bag-list
- * @requires store/history
- * @requires core/text
- * @exports initImportPanel
- */
-
-import { el, log, appendOpLog, setSelectOptions } from '../dom.js';
+import { el, setSelectOptions } from '../dom.js';
 import { listJsonFiles, fetchJson, parseBagData } from '../../infra/file-loader.js';
 import { Bag } from '../../domain/models/bag.js';
 import { REG } from '../../domain/models/registry.js';
-import { renderBags, applyChoices } from '../components/bag-list.js';
-import { captureState } from '../../store/history.js';
+import { commit, transact, status } from '../components/bag-list.js';
 import { normNFKC } from '../../core/text.js';
 
-function addBagFromWords(name, words, meta) {
-    // uniq usage in original loader.js: const b = new Bag(..., uniq(words...))
-    const uniqueWords = Array.from(new Set(words.map(normNFKC).filter(Boolean)));
-    const b = new Bag(name, uniqueWords, meta || {});
-    REG.add(b);
-    applyChoices();
-    renderBags();
-    captureState();
-    appendOpLog(`+ Bag [${b.id}] '${b.name}' size=${b.items.size}`);
-    return b;
-}
-
-async function loadSelectedJson() {
-    const sel = el('#selFile');
-    const f = sel && sel.value;
-    if (!f) {
-        log('ファイル未選択');
-        return;
+function add(name, words, from, saved = false) {
+    const items = new Set();
+    for (const word of words) {
+        const value = saved ? word : normNFKC(word);
+        if (value.trim()) items.add(value);
     }
-    try {
-        const data = await fetchJson(f);
-        addBagFromWords(f.replace(/\.json$/i, ''), data.words, {
-            from: 'json',
-            format: 'lemmas'
-        });
-        log(`読み込み OK: ${f} | 語数=${data.words.length}`);
-    } catch (e) {
-        log('読み込み失敗: ' + e.message);
-    }
+    if (!items.size && !saved) throw new Error('単語がありません。1行に1語ずつ入力してください。');
+    const bag = new Bag(name || 'リスト ' + (REG.all().length + 1), items, { from });
+    REG.add(bag);
+    commit(bag, '追加', words.length - items.size);
 }
 
 export function initImportPanel() {
-    const loadList = async () => {
-        const sel = el('#selFile');
-        if (!sel) return;
-        sel.innerHTML = '';
-        try {
-            const files = await listJsonFiles();
-            if (files && files.length) {
-                setSelectOptions(sel, files.map(f => ({ label: f, value: f })));
-                log('一覧: ' + files.length + ' 件');
-            } else {
-                log('一覧取得失敗または空');
-            }
-        } catch (e) {
-            log('IO Error: ' + e.message);
-        }
+    const preset = el('#selFile');
+    listJsonFiles().then(files => {
+        if (!files.length) throw new Error();
+        setSelectOptions(preset, files.map(value => ({ value, label: value.replace(/\.json$/, '') })));
+        preset.selectedIndex = 0;
+        el('#btnLoad').disabled = false;
+    }).catch(() => {
+        preset.replaceChildren(new Option('辞書一覧を取得できません', ''));
+    });
+    el('#btnLoad').onclick = () => transact(async () => {
+        const file = preset.value;
+        const data = await fetchJson(file);
+        add(file.replace(/\.json$/i, ''), data.words, '辞書');
+    }, '辞書を読み込んでいます…');
+
+    const picker = el('#filePick');
+    el('#btnFileSelect').onclick = () => picker.click();
+    picker.onchange = () => {
+        const file = picker.files[0];
+        if (!file) return;
+        picker.value = '';
+        transact(async () => {
+            const text = await file.text();
+            const data = /\.txt$/i.test(file.name) ? { words: text.split(/\r?\n/) } : parseBagData(text);
+            add(data.name || file.name.replace(/\.(json|txt)$/i, ''), data.words, 'ファイル', data.saved);
+        }, 'ファイルを読み込んでいます…');
     };
 
-    // Auto load on init
-    loadList();
-
-    // Keep button if it exists (legacy support) or for manual refresh? 
-    // If not in HTML, this does nothing, which is fine.
-    el('#btnList')?.addEventListener('click', loadList);
-
-    el('#selFile')?.addEventListener('change', loadSelectedJson);
-
-    el('#filePick')?.addEventListener('change', async (ev) => {
-        const f = ev.target.files[0];
-        if (!f) return;
-        try {
-            const txt = await f.text();
-            const data = parseBagData(txt);
-            addBagFromWords(f.name.replace(/\.json$/i, ''), data.words, {
-                from: 'upload',
-                format: 'lemmas'
-            });
-            log(`手動読み込み OK: ${f.name} | 語数=${data.words.length}`);
-        } catch (e) {
-            log('手動読み込み失敗: ' + e.message);
-        }
-    });
-
-    el('#btnMakeBagFromText')?.addEventListener('click', () => {
-        const nameInput = el('#bagNameInput');
-        const name = normNFKC(nameInput.value) || 'input bag';
-        const area = el('#pasteArea');
-        const words = area.value.split(/\r?\n/).map(s => normNFKC(s)).filter(Boolean);
-
-        if (!words.length) {
-            const logEl = el('#importLog');
-            if (logEl) logEl.textContent += (logEl.textContent ? '\n' : '') + '空入力';
+    const area = el('#pasteArea');
+    const name = el('#bagNameInput');
+    el('#btnExample').onclick = () => {
+        if (area.value || name.value) {
+            status('入力欄を空にするとサンプルを入れられます。');
             return;
         }
-        addBagFromWords(name, words, {
-            from: 'paste',
-            normalized: 'NFKC'
-        });
+        name.value = '空の色';
+        area.value = '青空\n夕空\n青空\n星空\n夕焼け\n夜空';
+        area.focus();
+    };
+    el('#btnMakeBagFromText').onclick = () => transact(() => {
+        add(normNFKC(name.value), area.value.split(/\r?\n/), 'テキスト');
+        name.value = area.value = '';
     });
 }

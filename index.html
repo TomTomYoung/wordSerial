@@ -1,91 +1,74 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ja">
-
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Word Serial Lab</title>
-
-  <!-- === libs (CDN) === -->
-  <script src="https://cdn.jsdelivr.net/npm/wanakana@5.0.2/dist/wanakana.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/kuroshiro@1.2.0/dist/kuroshiro.min.js"></script>
-  <script
-    src="https://cdn.jsdelivr.net/npm/kuroshiro-analyzer-kuromoji@1.1.0/dist/kuroshiro-analyzer-kuromoji.min.js"></script>
-
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Word Serial Lab｜単語リストの整理・比較</title>
   <link rel="stylesheet" href="assets/css/style.css">
 </head>
-
 <body>
   <div class="app">
     <header>
-      <div>
-        <h1>Word Serial Lab</h1>
-        <div class="subtitle">Bag → Operation → New Bag | JSON ロード / 正規化 / 集合演算 / 編集</div>
+      <svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true">
+        <rect width="42" height="42" rx="11" fill="#086556"/>
+        <path d="M10 13h15m-15 8h22m-15 8h15" stroke="white" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="31" cy="13" r="2.5" fill="#ffd08b"/><circle cx="11" cy="29" r="2.5" fill="#ffd08b"/>
+      </svg>
+      <div><h1>Word Serial Lab</h1><p class="muted">単語リストの整理・比較</p></div>
+      <div class="history-actions">
+        <button id="btnUndo" disabled>元に戻す</button>
+        <button id="btnRedo" disabled>やり直す</button>
       </div>
     </header>
-
+    <div id="notice" role="status">リストを追加してから、加工したい操作を選んでください。</div>
     <div class="layout">
-      <aside class="sidebar card">
-        <nav class="tabs">
-          <button class="btn tab-button active" data-tab="import">Import</button>
-          <button class="btn tab-button" data-tab="operations">Operations</button>
-          <button class="btn tab-button" data-tab="export">Export</button>
+      <aside class="sidebar card" id="controls">
+        <nav class="tabs" aria-label="作業">
+          <button class="tab-button active" data-tab="import">入力</button>
+          <button class="tab-button" data-tab="operations">加工・比較</button>
+          <button class="tab-button" data-tab="export">保存</button>
         </nav>
-
         <section class="tab-panel active" data-panel="import">
-          <h3>0) 入力データ</h3>
-          <!-- general description removed -->
-          <div class="panel-grid">
-            <div>
-              <div class="muted small" style="margin-bottom:4px;">1) サーバー上のプリセットから選択</div>
-              <div class="inline">
-                <span class="muted small" style="padding: 0 8px;">デフォルトバッグ:</span>
-                <select id="selFile" class="input" style="min-width:220px"></select>
-                <button id="btnLoad" class="btn primary">選択 JSON を Bag 化</button>
-              </div>
-            </div>
-            <div>
-              <div class="muted small" style="margin-bottom:4px;">2) ローカルの JSON ファイルを読み込み</div>
-              <div class="inline" style="display: flex; align-items: center; gap: 10px;">
-                <input type="file" id="filePick" accept=".json" style="display: none" />
-                <button id="btnFileSelect" class="btn">ローカル JSON を選択</button>
-              </div>
-              <div class="muted small" style="margin-top:4px;">JSON 形式： <span
-                  class="mono">[{"id":"…","lemmas":["語1","語2"],"glosses":[…]}]</span>（lemmas を単語として取り込み）</div>
-            </div>
-            <div>
-              <div class="muted small" style="margin-bottom:4px;">3) テキスト貼り付けから作成</div>
-              <input id="bagNameInput" class="input" placeholder="Bag 名（省略可）" />
-              <div style="display: flex; flex-direction: column; gap: 8px;">
-                <textarea id="pasteArea" rows="8" class="mono" placeholder="一行に一語（任意）"></textarea>
-                <button id="btnMakeBagFromText" class="btn">貼り付けテキストからBag化</button>
-              </div>
-            </div>
-            <div id="importLog" class="muted mono small"></div>
+          <div class="row"><h2>単語を入力</h2><button id="btnExample">例を入れる</button></div>
+          <label for="bagNameInput">リスト名（任意）</label>
+          <input id="bagNameInput" placeholder="例　空の色">
+          <label for="pasteArea">1行に1語</label>
+          <textarea id="pasteArea" rows="5" placeholder="青空&#10;夕空&#10;星空"></textarea>
+          <p class="muted">全角英数や半角カナなどを統一し、重複と空行を除きます。</p>
+          <button id="btnMakeBagFromText" class="primary">＋ リストを追加</button>
+          <hr>
+          <h2>ファイル・辞書から追加</h2>
+          <input type="file" id="filePick" accept=".json,.txt" hidden>
+          <button id="btnFileSelect">JSON・TXT ファイルを開く</button>
+          <label for="selFile">収録辞書</label>
+          <div class="row">
+            <select id="selFile"><option>一覧を取得中…</option></select>
+            <button id="btnLoad" disabled>読み込む</button>
           </div>
         </section>
-
         <section class="tab-panel" data-panel="operations">
-          <h3>1) 操作</h3>
+          <p class="requires-input">先に「入力」からリストを追加してください。</p>
+          <label for="operation">操作を選択</label>
+          <select id="operation"></select>
           <div class="panel-grid">
             <div class="op-group">
               <h4>かな正規化</h4>
               <p class="muted small" style="margin: 4px 0 8px;">ひらがな・カタカナの正規化や相互変換を行います。</p>
-              <select id="selSrcNorm" class="input" title="入力とするBagを選択"></select>
+              <select id="selSrcNorm" class="input" title="入力とするリストを選択"></select>
               <div class="inline">
                 <button id="btnNorm" class="btn ok"
-                  title="選択したBagの単語をすべてひらがなに変換します (Kuroshiro / WanaKana使用)">ひらがな化</button>
-                <button id="btnKatakana" class="btn" title="選択したBagの単語をすべてカタカナに変換します">カタカナ化</button>
+                  title="選択したリストの単語をすべてひらがなに変換します">ひらがな化</button>
+                <button id="btnKatakana" class="btn" title="選択したリストの単語をすべてカタカナに変換します">カタカナ化</button>
               </div>
             </div>
 
             <div class="op-group">
               <h4>文字変換</h4>
               <p class="muted small" style="margin: 4px 0 8px;">ローマ字変換やケース変換、反転などを行います。</p>
-              <select id="selSrcTransform" class="input" title="入力とするBagを選択"></select>
+              <select id="selSrcTransform" class="input" title="入力とするリストを選択"></select>
               <div class="inline">
-                <label class="muted small" title="処理前に入力Bagをひらがな化します"><input type="checkbox" id="ckPreNormTransform">
-                  Bag をひらがな化</label>
+                <label class="muted small" title="処理前に入力リストをひらがな化します"><input type="checkbox" id="ckPreNormTransform">
+                  リスト をひらがな化</label>
               </div>
               <div class="inline">
                 <button id="btnRomaji" class="btn" title="ひらがな・カタカナをローマ字に変換します">ローマ字化</button>
@@ -96,11 +79,11 @@
             </div>
 
             <div class="op-group">
-              <h4>文字付与 (Appender)</h4>
+              <h4>文字付与</h4>
               <p class="muted small" style="margin: 4px 0 8px;">全ての単語の先頭や末尾に、指定した文字列を付与します。</p>
-              <select id="selSrcAppend" class="input" title="入力とするBagを選択"></select>
+              <select id="selSrcAppend" class="input" title="入力とするリストを選択"></select>
               <div class="inline">
-                <label class="muted small" title="処理前に入力Bagをひらがな化します"><input type="checkbox" id="ckPreNormAppend"> Bag
+                <label class="muted small" title="処理前に入力リストをひらがな化します"><input type="checkbox" id="ckPreNormAppend"> リスト
                   をひらがな化</label>
               </div>
               <div class="inline">
@@ -113,9 +96,9 @@
             <div class="op-group">
               <h4>アナグラム</h4>
               <p class="muted small" style="margin: 4px 0 8px;">単語内の文字の並び順をランダムに入れ替えます。</p>
-              <select id="selSrcAnagram" class="input" title="入力とするBagを選択"></select>
+              <select id="selSrcAnagram" class="input" title="入力とするリストを選択"></select>
               <div class="inline">
-                <label class="muted small" title="処理前に入力Bagをひらがな化します"><input type="checkbox" id="ckPreNormAnagram"> Bag
+                <label class="muted small" title="処理前に入力リストをひらがな化します"><input type="checkbox" id="ckPreNormAnagram"> リスト
                   をひらがな化</label>
               </div>
               <div class="inline">
@@ -126,48 +109,47 @@
             <div class="op-group">
               <h4>文字削除</h4>
               <p class="muted small" style="margin: 4px 0 8px;">指定した文字を単語から削除します。</p>
-              <select id="selSrcDel" class="input" title="入力とするBagを選択"></select>
+              <select id="selSrcDel" class="input" title="入力とするリストを選択"></select>
               <div class="inline">
                 <input id="delChars" class="input" placeholder="削除する文字（例：ん）" title="削除したい文字を入力してください" />
                 <label class="muted small" title="入力欄の文字をひらがな化してから処理に使用します"><input type="checkbox" id="ckNormDel"
-                    checked /> 入力をひらがな化</label>
-                <label class="muted small" title="処理前に入力Bagの内容をひらがな化します"><input type="checkbox" id="ckPreNormDel"> Bag
+                    /> 入力をひらがな化</label>
+                <label class="muted small" title="処理前に入力リストの内容をひらがな化します"><input type="checkbox" id="ckPreNormDel"> リスト
                   をひらがな化</label>
-                <button id="btnDel" class="btn warn" title="指定した文字を各単語から削除します">delete chars</button>
+                <button id="btnDel" class="btn warn" title="指定した文字を各単語から削除します">文字を削除</button>
               </div>
             </div>
 
             <div class="op-group">
               <h4>集合演算</h4>
-              <p class="muted small" style="margin: 4px 0 8px;">2つのBag間で和・差・積・対称差の集合演算を行います。</p>
+              <p class="muted small" style="margin: 4px 0 8px;">2つのリスト間で和・差・積・対称差の集合演算を行います。</p>
               <div class="inline">
-                <select id="selSrcUnionA" class="input" title="Bag A を選択"></select>
-                <select id="selSrcUnionB" class="input" title="Bag B を選択"></select>
+                <select id="selSrcUnionA" class="input" title="リスト A を選択"></select>
+                <select id="selSrcUnionB" class="input" title="リスト B を選択"></select>
               </div>
               <div class="inline">
-                <label class="muted small" title="処理前に入力Bagをひらがな化します"><input type="checkbox" id="ckPreNormUnion"> Bag
+                <label class="muted small" title="処理前に入力リストをひらがな化します"><input type="checkbox" id="ckPreNormUnion"> リスト
                   をひらがな化</label>
               </div>
               <div class="inline">
-                <button id="btnUnion" class="btn" title="AとBの和集合を作成します (A ∪ B)">和集合 (Union)</button>
-                <button id="btnDiff" class="btn" title="AからBに含まれる要素を除いた差集合を作成します (A - B)">差集合 (Difference)</button>
-                <button id="btnIntersect" class="btn" title="AとBの両方に含まれる要素の積集合を作成します (A ∩ B)">積集合
-                  (Intersection)</button>
-                <button id="btnSymDiff" class="btn" title="AまたはBの片方だけに含まれる要素の集合を作成します (A △ B)">対称差 (Symmetric)</button>
+                <button id="btnUnion" class="btn" title="AとBの和集合を作成します (A ∪ B)">和集合 A ∪ B</button>
+                <button id="btnDiff" class="btn" title="AからBに含まれる要素を除いた差集合を作成します (A - B)">差集合 A − B</button>
+                <button id="btnIntersect" class="btn" title="AとBの両方に含まれる要素の積集合を作成します (A ∩ B)">積集合 A ∩ B</button>
+                <button id="btnSymDiff" class="btn" title="AまたはBの片方だけに含まれる要素の集合を作成します (A △ B)">対称差 A △ B</button>
               </div>
             </div>
 
 
             <div class="op-group">
-              <h4>結合・直積 (Cartesian)</h4>
-              <p class="muted small" style="margin: 4px 0 8px;">2つのBagの全ての組み合わせを結合します (A × B)。</p>
+              <h4>結合・直積</h4>
+              <p class="muted small" style="margin: 4px 0 8px;">2つのリストの全ての組み合わせを結合します (A × B)。</p>
               <div class="inline">
-                <select id="selSrcCartesianA" class="input" title="Bag A (Prefix側) を選択"></select>
-                <select id="selSrcCartesianB" class="input" title="Bag B (Suffix側) を選択"></select>
+                <select id="selSrcCartesianA" class="input" title="リスト A (Prefix側) を選択"></select>
+                <select id="selSrcCartesianB" class="input" title="リスト B (Suffix側) を選択"></select>
               </div>
               <div class="inline">
-                <label class="muted small" title="処理前に入力Bagをひらがな化します"><input type="checkbox" id="ckPreNormCartesian">
-                  Bag をひらがな化</label>
+                <label class="muted small" title="処理前に入力リストをひらがな化します"><input type="checkbox" id="ckPreNormCartesian">
+                  リスト をひらがな化</label>
               </div>
               <div class="inline">
                 <input id="cartesianJoiner" class="input tight" placeholder="連結文字 (なし)" title="間に挟む文字 (例: の, -)" />
@@ -179,16 +161,16 @@
 
             <div class="op-group">
               <h4>包含フィルタ</h4>
-              <p class="muted small" style="margin: 4px 0 8px;">辞書（Lookup Bag）に含まれる単語のみを残します。</p>
+              <p class="muted small" style="margin: 4px 0 8px;">辞書（Lookup リスト）に含まれる単語のみを残します。</p>
               <div class="inline">
-                <select id="selSrcFlt" class="input" title="フィルタ対象のBagを選択"></select>
-                <select id="selLkpFlt" class="input" title="辞書として使うBagを選択"></select>
-                <button id="btnFlt" class="btn" title="辞書Bagに含まれている単語だけを残します">filter_in（交差）</button>
+                <select id="selSrcFlt" class="input" title="フィルタ対象のリストを選択"></select>
+                <select id="selLkpFlt" class="input" title="辞書として使うリストを選択"></select>
+                <button id="btnFlt" class="btn" title="辞書リストに含まれている単語だけを残します">共通の語を抽出</button>
               </div>
               <div class="inline">
-                <label class="muted small" title="処理前に対象Bagをひらがな化します"><input type="checkbox" id="ckPreNormFltSrc"> Bag
+                <label class="muted small" title="処理前に対象リストをひらがな化します"><input type="checkbox" id="ckPreNormFltSrc"> リスト
                   をひらがな化</label>
-                <label class="muted small" title="処理前に辞書Bagをひらがな化します"><input type="checkbox" id="ckPreNormFltLookup">
+                <label class="muted small" title="処理前に辞書リストをひらがな化します"><input type="checkbox" id="ckPreNormFltLookup">
                   Lookup をひらがな化</label>
               </div>
             </div>
@@ -196,7 +178,7 @@
             <div class="op-group">
               <h4>長さフィルタ</h4>
               <p class="muted small" style="margin: 4px 0 8px;">文字数が指定範囲内の単語のみを抽出します。</p>
-              <select id="selSrcLen" class="input" title="入力とするBagを選択"></select>
+              <select id="selSrcLen" class="input" title="入力とするリストを選択"></select>
               <div class="inline">
                 <label class="muted small">min <input id="lenMin" type="number" min="0" class="input tight" value="1"
                     title="最小文字数"></label>
@@ -205,7 +187,7 @@
                 <button id="btnLengthFilter" class="btn" title="指定した長さの範囲内の単語を抽出します">適用</button>
               </div>
               <div class="inline">
-                <label class="muted small" title="処理前に入力Bagをひらがな化します"><input type="checkbox" id="ckPreNormLen"> Bag
+                <label class="muted small" title="処理前に入力リストをひらがな化します"><input type="checkbox" id="ckPreNormLen"> リスト
                   をひらがな化</label>
               </div>
             </div>
@@ -213,9 +195,9 @@
             <div class="op-group">
               <h4>前後一致フィルタ</h4>
               <p class="muted small" style="margin: 4px 0 8px;">前方一致（接頭辞）または後方一致（接尾辞）でフィルタします。</p>
-              <select id="selSrcAffix" class="input" title="入力とするBagを選択"></select>
+              <select id="selSrcAffix" class="input" title="入力とするリストを選択"></select>
               <div class="inline">
-                <label class="muted small" title="処理前に入力Bagをひらがな化します"><input type="checkbox" id="ckPreNormAffix"> Bag
+                <label class="muted small" title="処理前に入力リストをひらがな化します"><input type="checkbox" id="ckPreNormAffix"> リスト
                   をひらがな化</label>
               </div>
               <div class="inline">
@@ -231,9 +213,9 @@
             <div class="op-group">
               <h4>部分一致フィルタ</h4>
               <p class="muted small" style="margin: 4px 0 8px;">指定した文字列を含む単語を抽出します。</p>
-              <select id="selSrcContains" class="input" title="入力とするBagを選択"></select>
+              <select id="selSrcContains" class="input" title="入力とするリストを選択"></select>
               <div class="inline">
-                <label class="muted small" title="処理前に入力Bagをひらがな化します"><input type="checkbox" id="ckPreNormContains"> Bag
+                <label class="muted small" title="処理前に入力リストをひらがな化します"><input type="checkbox" id="ckPreNormContains"> リスト
                   をひらがな化</label>
               </div>
               <div class="inline">
@@ -245,7 +227,7 @@
             <div class="op-group">
               <h4>正規表現フィルタ</h4>
               <p class="muted small" style="margin: 4px 0 8px;">正規表現パターンにマッチする単語を抽出します。</p>
-              <select id="selSrcRegex" class="input" title="入力とするBagを選択"></select>
+              <select id="selSrcRegex" class="input" title="入力とするリストを選択"></select>
               <div class="inline">
                 <input id="regexPattern" class="input" placeholder="例：^[ぁ-ゔ]{2,3}$" title="正規表現パターンを入力" />
                 <label class="muted small" title="マッチしないものを抽出する場合にチェック"><input type="checkbox" id="regexInvert">
@@ -253,24 +235,24 @@
                 <button id="btnRegex" class="btn" title="正規表現でフィルタします">filter_regex</button>
               </div>
               <div class="inline">
-                <label class="muted small" title="処理前に入力Bagをひらがな化します"><input type="checkbox" id="ckPreNormRegex"> Bag
+                <label class="muted small" title="処理前に入力リストをひらがな化します"><input type="checkbox" id="ckPreNormRegex"> リスト
                   をひらがな化</label>
               </div>
             </div>
 
             <div class="op-group">
-              <h4>拡張フィルタ (Advanced)</h4>
+              <h4>拡張フィルタ</h4>
               <p class="muted small" style="margin: 4px 0 8px;">Unicodeプロパティや正規化後の比較など、高度なフィルタリング。</p>
-              <select id="selSrcAdv" class="input" title="入力とするBagを選択"></select>
+              <select id="selSrcAdv" class="input" title="入力とするリストを選択"></select>
               <div class="inline">
-                <label class="muted small" title="処理前に入力Bagをひらがな化します"><input type="checkbox" id="ckPreNormAdv"> Bag
+                <label class="muted small" title="処理前に入力リストをひらがな化します"><input type="checkbox" id="ckPreNormAdv"> リスト
                   をひらがな化</label>
               </div>
 
               <!-- Presets -->
               <div class="inline">
                 <select id="selPreset" class="input" title="プリセット選択">
-                  <option value="">(Preset)</option>
+                  <option value="">形式を選択</option>
                   <option value="email">Email</option>
                   <option value="url">URL</option>
                   <option value="integer">Integer</option>
@@ -283,7 +265,7 @@
                   <option value="kana">Kana (Hira/Kata)</option>
                 </select>
                 <label class="muted small"><input type="checkbox" id="presetInvert"> Invert</label>
-                <button id="btnPreset" class="btn" title="プリセットパターンでフィルタ">Preset Filter</button>
+                <button id="btnPreset" class="btn" title="プリセットパターンでフィルタ">形式で抽出</button>
               </div>
 
               <!-- Scripts / Unicode -->
@@ -296,36 +278,36 @@
 
               <!-- Normalized Compare -->
               <div class="inline">
-                <input id="normTarget" class="input" placeholder="Target (Normalized)" />
-                <button id="btnNormEq" class="btn" title="正規化(NFKC)して完全一致">Norm Equals</button>
-                <button id="btnNormCont" class="btn" title="正規化(NFKC)して部分一致">Norm Contains</button>
+                <input id="normTarget" class="input" placeholder="比較する語" />
+                <button id="btnNormEq" class="btn" title="正規化(NFKC)して完全一致">完全一致</button>
+                <button id="btnNormCont" class="btn" title="正規化(NFKC)して部分一致">部分一致</button>
               </div>
 
               <!-- Fuzzy / Subseq -->
               <div class="inline">
-                <input id="subseqNeedle" class="input" placeholder="Subsequence needle" />
-                <button id="btnSubseq" class="btn" title="部分列(飛び飛び可)でフィルタ">Subsequence</button>
+                <input id="subseqNeedle" class="input" placeholder="探す文字の並び" />
+                <button id="btnSubseq" class="btn" title="部分列(飛び飛び可)でフィルタ">飛び飛びで一致</button>
               </div>
 
               <!-- CharAt -->
               <div class="inline">
                 <input id="charAtIdx" type="number" class="input tight" value="0" title="Index" style="width: 50px;" />
                 <input id="charAtChar" class="input tight" placeholder="Char" style="width: 50px;" />
-                <button id="btnCharAt" class="btn" title="指定位置の文字でフィルタ">Char At</button>
+                <button id="btnCharAt" class="btn" title="指定位置の文字でフィルタ">位置で抽出</button>
               </div>
 
               <!-- Jaccard / Hamming -->
               <div class="inline">
-                <input id="fuzzyTarget" class="input" placeholder="Fuzzy Target" />
+                <input id="fuzzyTarget" class="input" placeholder="比較する語" />
                 <button id="btnNgramJac" class="btn" title="N-gram Jaccard (n=2, min=0.5)">Jaccard</button>
                 <button id="btnHamming" class="btn" title="Hamming Distance (max=1)">Hamming</button>
               </div>
             </div>
 
             <div class="op-group">
-              <h4>類似度フィルタ (Distance/Similarity)</h4>
+              <h4>類似度フィルタ</h4>
               <p class="muted small" style="margin: 4px 0 8px;">ターゲット文字列に近い単語（編集距離・類似度）を抽出します。</p>
-              <select id="selSrcSimilarity" class="input" title="入力とするBagを選択"></select>
+              <select id="selSrcSimilarity" class="input" title="入力とするリストを選択"></select>
               <div class="inline">
                 <select id="selSimilarityMetric" class="input" title="計算アルゴリズム" style="width: 140px;">
                   <option value="levenshtein">Levenshtein</option>
@@ -339,8 +321,8 @@
                 <button id="btnSimilarity" class="btn" title="類似度フィルタを実行します">抽出</button>
               </div>
               <div class="inline">
-                <label class="muted small" title="処理前に入力Bagをひらがな化します"><input type="checkbox" id="ckPreNormSimilarity">
-                  Bag
+                <label class="muted small" title="処理前に入力リストをひらがな化します"><input type="checkbox" id="ckPreNormSimilarity">
+                  リスト
                   をひらがな化</label>
               </div>
             </div>
@@ -348,9 +330,9 @@
             <div class="op-group">
               <h4>整形・置換</h4>
               <p class="muted small" style="margin: 4px 0 8px;">重複文字除去、置換、ソートを行います。</p>
-              <select id="selSrcFormat" class="input" title="入力とするBagを選択"></select>
+              <select id="selSrcFormat" class="input" title="入力とするリストを選択"></select>
               <div class="inline">
-                <label class="muted small" title="処理前に入力Bagをひらがな化します"><input type="checkbox" id="ckPreNormFormat"> Bag
+                <label class="muted small" title="処理前に入力リストをひらがな化します"><input type="checkbox" id="ckPreNormFormat"> リスト
                   をひらがな化</label>
               </div>
               <div class="inline">
@@ -359,7 +341,7 @@
                 <button id="btnSortDesc" class="btn" title="単語を辞書順（降順）に並べます">降順ソート</button>
               </div>
               <div class="inline">
-                <input id="replaceFrom" class="input" placeholder="置換 from" title="置換されれる文字列" />
+                <input id="replaceFrom" class="input" placeholder="置換 from" title="置換される文字列" />
                 <input id="replaceTo" class="input" placeholder="to" title="置換後の文字列" />
                 <button id="btnReplace" class="btn" title="文字列置換を実行します">置換</button>
               </div>
@@ -367,10 +349,10 @@
 
             <div class="op-group">
               <h4>n-gram 抽出</h4>
-              <p class="muted small" style="margin: 4px 0 8px;">単語からN文字ごとの切り出しを行い、新しいBagを作ります。</p>
-              <select id="selSrcNgram" class="input" title="入力とするBagを選択"></select>
+              <p class="muted small" style="margin: 4px 0 8px;">単語からN文字ごとの切り出しを行い、新しいリストを作ります。</p>
+              <select id="selSrcNgram" class="input" title="入力とするリストを選択"></select>
               <div class="inline">
-                <label class="muted small" title="処理前に入力Bagをひらがな化します"><input type="checkbox" id="ckPreNormNgram"> Bag
+                <label class="muted small" title="処理前に入力リストをひらがな化します"><input type="checkbox" id="ckPreNormNgram"> リスト
                   をひらがな化</label>
               </div>
               <div class="inline">
@@ -382,67 +364,82 @@
 
             <div class="op-group">
               <h4>サンプリング</h4>
-              <p class="muted small" style="margin: 4px 0 8px;">Bagからランダムに指定数を抽出します。</p>
-              <select id="selSrcSample" class="input" title="入力とするBagを選択"></select>
+              <p class="muted small" style="margin: 4px 0 8px;">リストからランダムに指定数を抽出します。</p>
+              <select id="selSrcSample" class="input" title="入力とするリストを選択"></select>
               <div class="inline">
-                <label class="muted small" title="処理前に入力Bagをひらがな化します"><input type="checkbox" id="ckPreNormSample"> Bag
+                <label class="muted small" title="処理前に入力リストをひらがな化します"><input type="checkbox" id="ckPreNormSample"> リスト
                   をひらがな化</label>
               </div>
               <div class="inline">
                 <label class="muted small">count <input id="sampleCount" type="number" min="1" class="input tight"
                     value="20" title="抽出数"></label>
                 <input id="sampleSeed" class="input" placeholder="seed（任意）" title="乱数シード（固定すると再現性が出ます）" />
-                <button id="btnSample" class="btn" title="ランダムサンプリングを実行します">sample</button>
+                <button id="btnSample" class="btn" title="ランダムサンプリングを実行します">抽出</button>
               </div>
             </div>
           </div>
+          <p class="muted">漢字の読みとローマ字の変換には、初回に外部辞書を読み込みます。</p>
         </section>
-
         <section class="tab-panel" data-panel="export">
-          <h3>2) Export</h3>
-          <div class="panel-grid">
-            <select id="selExport" class="input"></select>
-            <div class="export-actions">
-              <button class="btn" data-format="txt">TXT</button>
-              <button class="btn" data-format="csv">CSV</button>
-              <button class="btn primary" data-format="json">JSON</button>
-            </div>
-            <div class="muted small">選択した Bag をダウンロードします。CSV では 1 行に 1 語、JSON では <span class="mono">{"name":…,
-                "items":[…]}</span> を出力。</div>
+          <p class="requires-input">先に「入力」からリストを追加してください。</p>
+          <label for="selExport">保存するリスト</label>
+          <select id="selExport"></select>
+          <div class="export-actions">
+            <button data-format="txt">TXT</button>
+            <button data-format="csv">CSV</button>
+            <button class="primary" data-format="json">JSON</button>
           </div>
+          <p class="muted">全件を表示順に保存します。名前と単語をそのまま読み戻すには JSON を選んでください。</p>
         </section>
       </aside>
-
-      <main class="main card">
-        <div>
-          <h2>Bag 一覧</h2>
-          <div class="subtitle small">プレビューを開くと編集・コピーができます。</div>
+      <main>
+        <div class="row"><h2>単語リスト <span id="bagCount">0</span></h2>
+          <button id="btnApplyAll" disabled>すべて再計算</button>
         </div>
-        <button id="btnApplyAll" class="btn ok">全バッグを再適用</button>
-        <div id="bagsArea" class="bag-list"></div>
-      </main>
-
-      <aside class="log-panel card">
-        <div class="log-header">
-          <h3>操作履歴</h3>
-          <div class="history-actions">
-            <button id="btnUndo" class="btn ghost" disabled>Undo</button>
-            <button id="btnRedo" class="btn ghost" disabled>Redo</button>
+        <p class="muted">ページを閉じる前に、必要なリストを保存してください。</p>
+        <section id="empty" class="card">
+          <h2>2つのリストを比べる</h2>
+          <p>同じ語を探すには「加工・比較」で積集合を選びます。</p>
+          <div class="example">
+            <div><strong>A</strong><span>青空</span><b>夕空</b><span>星空</span></div>
+            <div><strong>B</strong><span>夕焼け</span><b>夕空</b><span>夕立</span></div>
+            <div><strong>A ∩ B</strong><b>夕空</b></div>
           </div>
-        </div>
-        <div id="opLog" class="log-body"></div>
-        <div>
-          <h3>ログ / 設定</h3>
-          <label class="muted small" style="margin-right: 12px;">Batch Size <input type="number" id="batchSize"
-              value="1000" min="1" class="input tight" style="width: 60px;"></label>
-          <label class="muted small"><input type="checkbox" id="ckVerboseLog"> 詳細ログ</label>
-        </div>
-        <div id="log" class="log-body"></div>
-      </aside>
+          <p class="muted">結果は新しいリストに入ります。元のリストを編集したら「すべて再計算」で結果も更新できます。</p>
+        </section>
+        <div id="bagsArea"></div>
+        <a href="#controls" class="muted">↑ 操作パネルへ</a>
+        <details class="activity"><summary>操作履歴と設定</summary>
+          <div id="opLog"></div>
+          <label>一度に処理する語数 <input type="number" id="batchSize" value="1000" min="1" class="tight"></label>
+          <label><input type="checkbox" id="ckVerboseLog"> 詳細ログ</label><div id="log"></div>
+        </details>
+      </main>
     </div>
   </div>
-
+  <template id="bagTemplate">
+    <details class="bag-card card">
+      <summary><span class="bag-title"></span><span class="size"></span></summary>
+      <div class="preview-bar">
+        <div class="range">
+          <label>開始位置 <input type="number" min="0" value="0" data-k="off" class="tight"></label>
+          <label>表示数 <input type="number" min="1" value="200" data-k="lim" class="tight"></label>
+          <label><input type="checkbox" data-k="all"> 全件</label>
+          <span data-k="count"></span>
+        </div>
+        <button data-k="copy">表示分をコピー</button>
+        <button data-k="edit">全件編集</button>
+        <button data-k="apply" class="primary" hidden>編集を適用</button>
+      </div>
+      <textarea rows="6" class="preview" readonly></textarea>
+      <button data-k="snapshot" hidden>途中結果を複製</button>
+      <div class="bag-actions">
+        <button data-k="reapply">再計算</button>
+        <button data-k="duplicate">複製</button>
+        <button data-k="remove">削除</button>
+      </div>
+    </details>
+  </template>
   <script src="assets/js/app.js" type="module"></script>
-
-
+</body>
 </html>

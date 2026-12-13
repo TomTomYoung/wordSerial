@@ -60,14 +60,22 @@ export async function fetchJson(filename) {
  * @returns {{words: string[]}}
  */
 export function parseBagData(rawJson) {
-    const head = rawJson.trim()[0];
-    if (head !== '[' && head !== '{') throw new Error('Invalid JSON format');
-    const data = JSON.parse(rawJson);
+    const data = JSON.parse(rawJson.trim());
+    const saved = Array.isArray(data?.items);
+    const entries = saved ? data.items : Array.isArray(data) ? data : [data];
     const words = [];
-    for (const obj of (Array.isArray(data) ? data : [data])) {
-        if (obj && Array.isArray(obj.lemmas)) words.push(...obj.lemmas);
+    for (const entry of entries) {
+        const values = typeof entry === 'string' ? [entry] : entry?.lemmas;
+        if (!Array.isArray(values) || values.some(word => typeof word !== 'string' || /[\r\n]/.test(word))) {
+            throw new Error('文字列の配列、items または lemmas を含む JSON を選んでください。');
+        }
+        for (const word of values) words.push(word);
     }
-    return { words };
+    return { words, name: saved && typeof data.name === 'string' ? data.name : '', saved };
+}
+
+export function toCsv(items) {
+    return Array.from(items, word => '"' + word.replaceAll('"', '""') + '"').join('\r\n');
 }
 
 /**
@@ -89,7 +97,7 @@ export function exportBagData(bag, format) {
         blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
         filename = `${bag.name || 'bag'}_${stamp}.json`;
     } else if (format === 'csv') {
-        blob = new Blob([Array.from(bag.items).join('\n')], { type: 'text/csv' });
+        blob = new Blob([toCsv(bag.items)], { type: 'text/csv;charset=utf-8' });
         filename = `${bag.name || 'bag'}_${stamp}.csv`;
     } else {
         blob = new Blob([Array.from(bag.items).join('\n')], { type: 'text/plain' });
@@ -100,5 +108,5 @@ export function exportBagData(bag, format) {
     a.href = URL.createObjectURL(blob);
     a.download = filename;
     a.click();
-    URL.revokeObjectURL(a.href);
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
