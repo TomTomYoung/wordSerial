@@ -174,6 +174,7 @@ function mount(bag) {
     };
     control('reapply').hidden = !bag.meta.recipe;
     control('reapply').onclick = () => replay(bag.id);
+    control('studio').onclick = () => document.dispatchEvent(new CustomEvent('send-to-workshop', {detail:bag}));
     control('duplicate').onclick = () => commit(REG.clone(bag.id, ' のコピー'), '複製');
     control('remove').onclick = () => {
         if (!confirm(bag.name + ' を削除しますか？')) return;

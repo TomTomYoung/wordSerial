@@ -90,11 +90,12 @@ export async function cartesian(itemsA, { itemsB, sep = '', limit = 10000 }, { y
  * @param {object} _ - Unused
  * @param {object} hooks 
  */
-export async function anagram(items, _, hooks) {
+export async function anagram(items, params, hooks) {
+    const rand = params?.seed ? mulberry32(makeSeedFromString(params.seed)) : Math.random;
     return processWithBatching(items, w => {
         const chars = Array.from(normNFKC(w));
         for (let k = chars.length - 1; k > 0; k--) {
-            const j = Math.floor(Math.random() * (k + 1));
+            const j = Math.floor(rand() * (k + 1));
             [chars[k], chars[j]] = [chars[j], chars[k]];
         }
         return chars.join('');

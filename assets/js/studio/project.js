@@ -1,0 +1,130 @@
+import { catalog, defaults } from './catalog.js';
+import { operations, starter, portNames } from './graph.js';
+import { must } from './search.js';
+import { isEntry } from './text.js';
+
+export function fresh() {
+    return {
+        format: 'wordserial/1',
+        draft: defaults('trace'),
+        nodes: starter(),
+        unit: '字',
+        chosen: 0,
+        active: null,
+        title: '',
+        intro: '',
+        hints: '',
+        next: '',
+        entries: [],
+        origin: '',
+        wordlist: '',
+        traces: [],
+        sequence: [],
+    };
+}
+
+// Import only authoring data. Never trust imported solution lists, markup or executable node bodies.
+export function restore(raw, stage = false) {
+    const p = fresh();
+    const str = (x) => typeof x === 'string';
+    must(
+        raw?.format === p.format && Object.hasOwn(catalog, raw.draft?.kind),
+        'Word Serial のプロジェクト JSON を開いてください。',
+    );
+    const d = defaults(raw.draft.kind);
+    for (const [k, , , values] of catalog[d.kind][3]) {
+        const v = raw.draft[k];
+        must(
+            str(v) &&
+                v.length <= (['pool', 'squareWords'].includes(k) ? 12000000 : 24000) &&
+                (!Array.isArray(values) || values.includes(v)),
+            '条件に不正な値があります。',
+        );
+        d[k] = v;
+    }
+    p.draft = d;
+    must(
+        ['拍', '字'].includes(raw.unit) && Array.isArray(raw.nodes) && raw.nodes.length <= 48,
+        'ノード構成を確認してください。',
+    );
+    p.unit = raw.unit;
+    p.nodes = raw.nodes.map((n, i) => {
+        must(
+            Object.hasOwn(operations, n.op) &&
+                str(n.value) &&
+                n.value.length <= (n.op === 'source' ? 500000 : 24000),
+            'ノードの形式が正しくありません。',
+        );
+        const out = { op: n.op, value: n.value };
+        for (const k of ['a', 'b'])
+            if (n[k]) {
+                must(str(n[k]), '不正な接続です。');
+                const [id, port] = n[k].split('.');
+                must(
+                    /^\d+$/.test(id) && +id < i && portNames(raw.nodes[+id].op).includes(port),
+                    '上流の出力にだけ接続できます。',
+                );
+                out[k] = n[k];
+            }
+        return out;
+    });
+    for (const k of ['title', 'intro', 'hints', 'next', 'origin', 'wordlist']) {
+        must(
+            str(raw[k]) && raw[k].length <= (k === 'wordlist' ? 12000000 : 24000),
+            'プロジェクトの欄が不正です。',
+        );
+        p[k] = raw[k];
+    }
+    must(Array.isArray(raw.entries) && raw.entries.every(isEntry), '辞書形式を確認してください。');
+    p.entries = raw.entries;
+    must(
+        Array.isArray(raw.traces) &&
+            raw.traces.every(
+                (t) =>
+                    typeof t?.input === 'string' &&
+                    typeof t.output === 'string' &&
+                    typeof t.removed === 'string' &&
+                    [t.gone, t.kept].every((a) => Array.isArray(a) && a.every(Number.isInteger)),
+            ),
+        '履歴の形式が不正です。',
+    );
+    p.traces = raw.traces;
+    must(
+        raw.active === null ||
+            (Array.isArray(raw.active) && raw.active.length <= 1000 && raw.active.every(Number.isInteger)),
+        '手がかりの形式を確認してください。',
+    );
+    p.active = raw.active && [...new Set(raw.active)];
+    p.chosen = Number.isSafeInteger(raw.chosen) && raw.chosen >= 0 ? raw.chosen : 0;
+    if (!stage && raw.sequence != null) {
+        must(Array.isArray(raw.sequence) && raw.sequence.length <= 12, '小問は12件までです。');
+        p.sequence = raw.sequence.map((s) => {
+            const { draft, chosen, active, title, intro, hints } = restore({ ...fresh(), ...s }, true);
+            must(
+                active && Number.isInteger(s.index) && s.index >= 1 && s.index <= 512,
+                '小問の指定を確認してください。',
+            );
+            return { draft, chosen, active, title, intro, hints, index: s.index };
+        });
+    }
+    return p;
+}
+export async function localProject(value) {
+    const db = await new Promise((ok, fail) => {
+        const r = indexedDB.open('wordserial-workshop', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('work');
+        r.onsuccess = () => ok(r.result);
+        r.onerror = () => fail(r.error);
+    });
+    try {
+        return await new Promise((ok, fail) => {
+            const tx = db.transaction('work', value ? 'readwrite' : 'readonly');
+            const store = tx.objectStore('work');
+            const req = value ? store.put(value, 'current') : store.get('current');
+            tx.oncomplete = () => ok(req.result);
+            tx.onabort = () => fail(tx.error);
+        });
+    } finally {
+        db.close();
+    }
+}

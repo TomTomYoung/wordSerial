@@ -87,13 +87,19 @@ export class BagRegistry {
             }));
     }
 
-    serialize() {
+    // A ready set is replaced on edit and replay. Reuse its array across undo frames.
+    serialize(cache = null) {
+        function itemsFor(items) {
+            if (!cache) return Array.from(items);
+            if (!cache.has(items)) cache.set(items, Array.from(items));
+            return cache.get(items);
+        }
         return {
             nextId: getNextId(),
             bags: this._bags.filter(b => b.status === 'ready').map(b => ({
                 id: b.id,
                 name: b.name,
-                items: Array.from(b.items),
+                items: itemsFor(b.items),
                 meta: Object.assign({}, b.meta)
             }))
         };
