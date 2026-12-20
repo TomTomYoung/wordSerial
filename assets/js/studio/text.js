@@ -1,4 +1,6 @@
 // @ts-check
+// A value outside a partial operation’s domain is not a failed search.
+export class InvalidInput extends Error {}
 /** @param {string} s */
 export const clean = (s) => s.normalize('NFKC').trim();
 /** @param {string} s */
@@ -50,7 +52,7 @@ export function pick(word, positions, mirror = false, unit = '字') {
     return positions
         .map((n) => {
             if (!Number.isInteger(n) || n < 1 || n > a.length)
-                throw Error(word + ' の ' + n + unit + '目は範囲外です。');
+                throw new InvalidInput(word + ' の ' + n + unit + '目は範囲外です。');
             return a[mirror ? a.length - n : n - 1];
         })
         .join('');

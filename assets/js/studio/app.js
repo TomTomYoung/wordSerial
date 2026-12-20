@@ -2,14 +2,16 @@ import { createSearchWorker } from './worker-client.js';
 import { REG } from '../domain/models/registry.js';
 import { units, lines, clean } from './text.js';
 import { catalog, defaults } from './catalog.js';
-import { publish, enumerate, verify, reduceClues, follow } from './engine.js';
+import { publish, enumerate, verify, reduceClues, minimumClues, follow } from './engine.js';
 import { must } from './search.js';
 import { sheet, describe, esc, play, standalone } from './sheet.js';
+import { graphDemo } from './inverse.js';
 import { fresh, localProject, restore } from './project.js';
 import { graphPanel, materials, receive, bagChoices } from './materials.js';
 
 const $ = (sel) => document.querySelector('#studio ' + sel);
 const host = $('#bench');
+let disposeGraph;
 let p = fresh(),
     page = 'build',
     batch,
@@ -90,12 +92,14 @@ function clearText() {
     Object.assign(p, { title: '', intro: '', next: '', hints: '' });
 }
 function go(dest, scroll = true) {
+    disposeGraph?.();
+    disposeGraph = null;
     page = dest;
     flash('');
     for (const el of document.querySelectorAll('#studio-nav button'))
         el.setAttribute('aria-pressed', String(el.dataset.page === dest));
-    const ctx = { p, host, $, go, flash, safe, feed };
-    if (dest === 'graph') graphPanel(ctx);
+    const ctx = { p, host, $, go, flash, safe, feed, save };
+    if (dest === 'graph') disposeGraph = graphPanel(ctx);
     else if (dest === 'bank') materials(ctx);
     else if (dest === 'build') editor();
     else if (!batch) {
@@ -164,6 +168,11 @@ function field(key, title, value, rows, help) {
 function editor() {
     const kind = p.draft.kind,
         [, level, blurb, fields] = catalog[kind];
+    const extra = {
+        sound: '出題する語を素材に、指定した拍で答えを作ります。同じ語は一度だけ使います。',
+        ledger: '指定した印の並びが得られる所属を探します。',
+        rules: '本番の入力と試験札から、目標を出せる入力を探します。',
+    };
     const bankKey = kind === 'trace' ? 'pool' : kind === 'square' ? 'squareWords' : '';
     host.innerHTML =
         '<div class="page-title"><h1>作問</h1><span>条件から素材を探し、手がかりを調整する</span></div>' +
@@ -179,7 +188,12 @@ function editor() {
             .join('') +
         '</select><p class="sub">' +
         blurb +
-        '</p>' +
+        '</p><label class="inverse-switch"><input type="checkbox" id="byNodes" ' +
+        (p.draft.byNodes ? 'checked' : '') +
+        '>汎用ノードで作問・検証</label>' +
+        (p.draft.byNodes && extra[kind]
+            ? field('nodeGoal', '作りたい答え（任意）', p.draft.nodeGoal || '', null, extra[kind])
+            : '') +
         '<div class="settings">' +
         fields
             .map(
@@ -201,6 +215,22 @@ function editor() {
         '<div class="spread"><button id="resetKind">作例に戻す</button><button class="major" id="search">候補を探す　→</button></div></section>' +
         '<section id="results"></section></div>';
     $('#kind').onchange = (e) => switchKind(e.target.value);
+    $('#byNodes').onchange = (e) => {
+        reset();
+        if (e.target.checked) p.draft.byNodes = true;
+        else {
+            delete p.draft.byNodes;
+            delete p.draft.nodeGoal;
+        }
+        editor();
+        launch();
+    };
+    if ($('#cond-nodeGoal'))
+        $('#cond-nodeGoal').oninput = (e) => {
+            p.draft.nodeGoal = e.target.value;
+            reset();
+            refreshPreview();
+        };
     for (const [k] of fields)
         $('#cond-' + k).oninput = (e) => {
             p.draft[k] = e.target.value;
@@ -452,8 +482,10 @@ function audit() {
             .join('') +
         '<div class="hstack"><button id="all">全部使う</button><button id="reduce" ' +
         (proof.unique ? '' : 'disabled') +
-        '>余分な条件を順に外す</button></div>' +
-        '<p class="sub">その順で一つずつ外しても答えが保たれる条件を省きます。最小枚数を保証する操作ではありません。</p>' +
+        '>余分な条件を順に外す</button><button id="minimum" ' +
+        (proof.unique ? '' : 'disabled') +
+        '>最小枚数を探す</button></div>' +
+        '<p class="sub">順に外す方法は貪欲法です。最小枚数の探索では、選択中の条件で同じ答えを保てる最少の組を調べます。</p>' +
         '<button class="major" id="toPlay">公開面を確認する　→</button></section>' +
         '<section class="box controls"><div class="spread"><h2>解き直した結果</h2><span class="tag">' +
         space.matches.length +
@@ -509,6 +541,12 @@ function audit() {
     );
     $('#all').onclick = () => update(pr.clues.map((_, i) => i));
     $('#reduce').onclick = safe(() => update(reduceClues(pr, p.active, space)));
+    $('#minimum').onclick = safe(() => {
+        const r = minimumClues(pr, p.active, space);
+        if (!r.exact) return flash('最小枚数は未確定です。現在の選択を維持しました。', true);
+        update(r.ids);
+        flash('選択した範囲で最小 ' + r.ids.length + ' 枚です。別の答えが残らないことを確認しました。');
+    });
     $('#toPlay').onclick = () => go('play');
 }
 function handout() {
@@ -742,7 +780,18 @@ export function openWorkshop(bag) {
         receive(p, bag);
         page = 'bank';
     }
+    const demo =
+        first &&
+        !bag &&
+        (document.documentElement.dataset.example === 'inverse' ||
+            new URLSearchParams(location.search).get('example') === 'inverse');
+    if (demo) {
+        Object.assign(p, graphDemo());
+        p.draft.byNodes = true;
+        page = 'graph';
+    }
     go(page);
     if (first && !bag) launch(true);
+    if (demo) $('#invert').click();
     first = false;
 }
