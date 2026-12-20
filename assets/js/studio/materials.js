@@ -5,6 +5,8 @@ import { parseBagData } from '../infra/file-loader.js';
 import { lines, clean } from './text.js';
 import { esc } from './sheet.js';
 import { runGraph, operations, ports, starter, portNames, removeNode } from './graph.js';
+import { contracts, choices } from './inverse.js';
+import { inversePanel } from './inverse-panel.js';
 import { must } from './search.js';
 
 export function toBag(name, words) {
@@ -165,10 +167,12 @@ export function materials({ p, host, $, go, flash, safe, feed }) {
     );
 }
 
-export function graphPanel({ p, host, $, go, flash, safe, feed }) {
+export function graphPanel(ctx) {
+    const { p, host, $, go, safe, feed } = ctx;
     const nodes = p.nodes;
     host.innerHTML =
-        '<div class="page-title"><h1>ノード設計</h1><span>接続先を変えると下流を再計算します。</span></div>' +
+        '<div class="page-title"><h1>ノード設計</h1><span>下の順方向プレビューは各素材の先頭候補を使います。</span></div>' +
+        '<section class="box controls" id="inverse"></section>' +
         '<div class="box spread bar"><div class="hstack"><select aria-label="追加する操作" id="newOp">' +
         Object.entries(operations)
             .map(([key, [label]]) => '<option value="' + key + '">' + esc(label) + '</option>')
@@ -179,6 +183,7 @@ export function graphPanel({ p, host, $, go, flash, safe, feed }) {
         btn('resetGraph', '作例に戻す') +
         '</div></div>' +
         '<div class="canvas"></div>';
+    const inverse = inversePanel(ctx);
     $('#unitGraph').value = p.unit;
     const options = (i, value) =>
         '<option value="">接続元を選択</option>' +
@@ -231,6 +236,26 @@ export function graphPanel({ p, host, $, go, flash, safe, feed }) {
                                 '</select></label>',
                         )
                         .join('') +
+                    (n.op === 'source'
+                        ? '<label>逆算時の選び方<select data-field="mode">' +
+                          [
+                              ['fixed', '全行で固定'],
+                              ['line', '1行ずつ候補'],
+                              ['group', '空行で区切った組から選択'],
+                          ]
+                              .map(
+                                  ([k, v]) =>
+                                      '<option value="' +
+                                      k +
+                                      '" ' +
+                                      (n.mode === k ? 'selected' : '') +
+                                      '>' +
+                                      v +
+                                      '</option>',
+                              )
+                              .join('') +
+                          '</select></label>'
+                        : '') +
                     (help
                         ? '<label>' +
                           help +
@@ -242,13 +267,24 @@ export function graphPanel({ p, host, $, go, flash, safe, feed }) {
                           esc(n.value) +
                           '</textarea></label>'
                         : '') +
-                    '</div><div class="outputs"></div></article>'
+                    '<details class="contract"><summary>逆算と可逆性</summary>' +
+                    contracts[n.op]
+                        .map(
+                            (v, j) =>
+                                '<p>' + ['順方向', '逆算', '失う情報', '復元'][j] + '　' + esc(v) + '</p>',
+                        )
+                        .join('') +
+                    '</details></div><div class="outputs"></div></article>'
                 );
             })
             .join('') || '<p>「素材」を追加してください。</p>';
     let results;
-    function update() {
-        results = runGraph(nodes, p.unit);
+    function update(changed = true) {
+        if (changed) inverse.invalidate();
+        const preview = nodes.map((n) =>
+            n.mode && n.mode !== 'fixed' ? { ...n, value: choices(n)[0]?.join('\n') || '' } : n,
+        );
+        results = runGraph(preview, p.unit);
         host.querySelectorAll('.outputs').forEach((box, i) => {
             const r = results[i];
             box.innerHTML = r.error
@@ -275,7 +311,7 @@ export function graphPanel({ p, host, $, go, flash, safe, feed }) {
                       .join('');
         });
     }
-    update();
+    update(false);
     $('#unitGraph').onchange = (e) => {
         p.unit = e.target.value;
         update();
@@ -292,6 +328,7 @@ export function graphPanel({ p, host, $, go, flash, safe, feed }) {
     $('#resetGraph').onclick = () => {
         if (confirm('現在の設計を作例で置き換えますか？')) {
             p.nodes = starter();
+            p.inverse = { query: '4.out', goal: 'ほたる', clues: [], index: 0 };
             p.unit = '字';
             go('graph');
         }
@@ -307,6 +344,17 @@ export function graphPanel({ p, host, $, go, flash, safe, feed }) {
         if (!el) return;
         const i = +el.closest('article').dataset.idx;
         if (el.classList.contains('minus')) {
+            const move = (ref) => {
+                if (!ref) return '';
+                const [j, k] = ref.split('.');
+                return +j === i ? '' : (+j > i ? +j - 1 : +j) + '.' + k;
+            };
+            p.inverse = {
+                ...p.inverse,
+                query: move(p.inverse.query),
+                clues: p.inverse.clues.map(move).filter(Boolean),
+                index: 0,
+            };
             p.nodes = removeNode(nodes, i);
             go('graph', false);
             return;
@@ -315,4 +363,5 @@ export function graphPanel({ p, host, $, go, flash, safe, feed }) {
         if (el.dataset.to === 'list') toBag('工程' + (i + 1) + '・' + ports[el.dataset.port], data);
         else feed(data);
     });
+    return inverse.stop;
 }

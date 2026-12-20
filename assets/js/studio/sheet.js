@@ -1,3 +1,5 @@
+import { operations } from './graph.js';
+import { choices, portLabel, rowText, contracts } from './inverse.js';
 import { segments } from './models.js';
 
 export const esc = (s) =>
@@ -12,6 +14,16 @@ const ink = '#173938',
     muted = '#456560';
 export function describe(p) {
     switch (p.kind) {
+        case 'graph':
+            return [
+                '札から合言葉を探す',
+                '各素材の候補から一組ずつ選ぶ。すべての工程が成立し、手がかりと一致するとき、' +
+                    portLabel(p.query) +
+                    ' は何になる？　数え方は「' +
+                    p.unit +
+                    '」。位置は1から。行の区切りは ／ 、空の行は ∅ 。',
+                ['同じ素材を指す工程では同じ候補を使う。', '手がかりと矛盾する候補を順に外そう。'],
+            ];
         case 'trace':
             return [
                 '消えた場所に残るもの',
@@ -194,6 +206,27 @@ export function sheet(p, custom = {}, solution = null) {
     para(question, 16, muted);
     y += 6;
     switch (p.kind) {
+        case 'graph':
+            for (const [i, n] of p.nodes.entries()) {
+                tag('工程' + (i + 1) + '　' + operations[n.op][0]);
+                if (n.op === 'source') {
+                    para(
+                        choices(n)
+                            .map((a, k) => '候補' + (k + 1) + '「' + rowText(a) + '」')
+                            .join('　'),
+                    );
+                } else {
+                    const refs = [n.a, n.b].slice(0, operations[n.op][1]);
+                    para(
+                        refs.map(portLabel).join(' と ') +
+                            '　→　' +
+                            contracts[n.op][0] +
+                            (n.value ? '　指定「' + n.value + '」' : ''),
+                        15,
+                    );
+                }
+            }
+            break;
         case 'trace':
             table(
                 ['左札', '残った語', '右札'],

@@ -1,5 +1,6 @@
 import { catalog, defaults } from './catalog.js';
-import { operations, starter, portNames } from './graph.js';
+import { operations, starter } from './graph.js';
+import { validPort } from './inverse.js';
 import { must } from './search.js';
 import { isEntry } from './text.js';
 
@@ -9,6 +10,7 @@ export function fresh() {
         draft: defaults('trace'),
         nodes: starter(),
         unit: '字',
+        inverse: { query: '4.out', goal: 'ほたる', clues: [], index: 0 },
         chosen: 0,
         active: null,
         title: '',
@@ -42,6 +44,18 @@ export function restore(raw, stage = false) {
         );
         d[k] = v;
     }
+    if (raw.draft.byNodes === true) {
+        d.byNodes = true;
+        if (raw.draft.nodeGoal != null) {
+            must(
+                ['sound', 'rules', 'ledger'].includes(d.kind) &&
+                    str(raw.draft.nodeGoal) &&
+                    raw.draft.nodeGoal.length <= 140,
+                '逆算目標が不正です。',
+            );
+            d.nodeGoal = raw.draft.nodeGoal;
+        }
+    }
     p.draft = d;
     must(
         ['拍', '字'].includes(raw.unit) && Array.isArray(raw.nodes) && raw.nodes.length <= 48,
@@ -56,18 +70,39 @@ export function restore(raw, stage = false) {
             'ノードの形式が正しくありません。',
         );
         const out = { op: n.op, value: n.value };
+        if (n.mode != null) {
+            must(
+                n.op === 'source' && ['line', 'group', 'fixed'].includes(n.mode),
+                '素材の選び方を確認してください。',
+            );
+            out.mode = n.mode;
+        }
         for (const k of ['a', 'b'])
             if (n[k]) {
                 must(str(n[k]), '不正な接続です。');
-                const [id, port] = n[k].split('.');
-                must(
-                    /^\d+$/.test(id) && +id < i && portNames(raw.nodes[+id].op).includes(port),
-                    '上流の出力にだけ接続できます。',
-                );
+                must(validPort(raw.nodes, n[k], i), '上流の出力にだけ接続できます。');
                 out[k] = n[k];
             }
         return out;
     });
+    if (raw.inverse != null) {
+        const { query, goal, clues, index } = raw.inverse;
+        must(
+            (query === '' || validPort(p.nodes, query)) &&
+                str(goal) &&
+                goal.length <= 24000 &&
+                Array.isArray(clues) &&
+                clues.length <= 288 &&
+                clues.every((r) => validPort(p.nodes, r) && r !== query) &&
+                Number.isInteger(index) &&
+                index >= 0 &&
+                index < 250,
+            '逆算の条件を確認してください。',
+        );
+        p.inverse = { query, goal, clues: [...new Set(clues)], index };
+    } else if (!validPort(p.nodes, p.inverse.query)) {
+        p.inverse = { query: '', goal: '', clues: [], index: 0 };
+    }
     for (const k of ['title', 'intro', 'hints', 'next', 'origin', 'wordlist']) {
         must(
             str(raw[k]) && raw[k].length <= (k === 'wordlist' ? 12000000 : 24000),

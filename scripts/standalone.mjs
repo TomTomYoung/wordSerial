@@ -93,9 +93,14 @@ html = html
     .replace(
         '<script src="assets/js/app.js" type="module"></script>',
         () =>
-            '<script type="module">\nif(!location.hash) location.hash="studio";\n' +
+            '<script type="module">\nif(!location.hash) history.replaceState(null,"","#studio");\n' +
             code.replace(/<\/script/gi, '<\\/script') +
             '\n</script>',
     );
 await mkdir('dist', { recursive: true });
 await writeFile('dist/WordSerial-Workshop.html', html);
+if (process.argv.includes('--inverse')) {
+    const demo = html.replace('<html ', '<html data-example="inverse" ');
+    if (demo === html) throw Error('html element missing');
+    await writeFile('dist/WordSerial-Inverse.html', demo);
+}

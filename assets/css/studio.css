@@ -675,3 +675,55 @@
         height: auto;
     }
 }
+
+#studio .inverse-switch {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    background: #eff6f3;
+    padding: 9px 12px;
+    border-radius: 8px;
+}
+#studio .inverse-switch input {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    margin: 0;
+}
+#studio #inverse {
+    margin-bottom: 18px;
+}
+#studio #inverse p {
+    margin: 0;
+}
+#studio .inverse-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%,260px),1fr));
+    gap: 10px;
+}
+#studio #inverse :is(label, select, input, textarea, div),
+#studio .contract {
+    min-width: 0;
+    max-width: 100%;
+}
+#studio #inverse summary,
+#studio .contract summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: #076c5b;
+}
+#studio #inverse details[open] summary {
+    margin-bottom: 12px;
+}
+#studio .contract {
+    font-size: .86rem;
+    color: #476461;
+}
+#studio #design:not(:empty) {
+    border-top: 1px solid var(--rule);
+    padding-top: 14px;
+}
+#studio #design:empty {
+    display:none;
+}

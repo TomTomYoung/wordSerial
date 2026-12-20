@@ -72,7 +72,7 @@ export function assignments(pools, cap = 250) {
     return { output, stopped, visits };
 }
 
-export function backwards(d) {
+export function prepareTrace(d) {
     const { unit } = d;
     const goal = units(d.target, unit),
         other = units(d.other, unit);
@@ -84,11 +84,16 @@ export function backwards(d) {
     const suffix = key[0] === 'ね' ? 'こ' : 'ね';
     const sample = [key[0] + suffix, suffix, 'はこ', 'は'];
     const cues = [clue('example', sample, '見本　' + sample[0] + ' → ' + sample[1] + '　｜　はこ → は')];
+    return { unit, goal, other, seeds, key, cues };
+}
+export function backwards(d) {
+    const { unit, goal, other, seeds, key, cues } = prepareTrace(d);
     if (!seeds.length) {
-        const { output, stopped, counts } = findPairs(lines(d.pool), key[0], goal, other, unit);
+        const { output, stopped, counts, visits } = findPairs(lines(d.pool), key[0], goal, other, unit);
         return {
             items: output.map((rows) => ({ kind: 'trace', unit, rows, clues: cues })),
             stopped,
+            visits,
             note: '左右を自動探索 ・ 行ごとの組数 ' + counts.join(' × ') + ' ・ 削除後も候補にある語',
         };
     }
@@ -113,7 +118,7 @@ export function backwards(d) {
         missing < 0,
         '右札の' + (missing + 1) + '行目に合う語がありません。素材を追加するか、逆側の条件を緩めてください。',
     );
-    const { output, stopped } = assignments(pools);
+    const { output, stopped, visits } = assignments(pools);
     must(
         output.length,
         stopped
@@ -129,6 +134,7 @@ export function backwards(d) {
             clues: cues,
         })),
         stopped,
+        visits,
         note:
             '各行の候補 ' +
             pools.map((a) => a.length.toLocaleString()).join(' × ') +
@@ -179,18 +185,23 @@ export function satisfies(p, solution, c) {
 const sorted = (a) => a.slice().sort((x, y) => x - y);
 const turn = (p) => sorted(p.map((i) => 4 * (i % 4) + 3 - Math.floor(i / 4)));
 const flip = (p) => sorted(p.map((i) => i ^ 3));
-function spins(p) {
+export function spins(p) {
     const all = [sorted(p)];
     for (let i = 1; i < 4; i++) all.push(turn(all[i - 1]));
     return all;
 }
 export const poses = (p) => spins(p).concat(spins(flip(p)));
-export function windows(d) {
+export function prepareWindows(d) {
     const words = lines(d.seasons).map((w) => units(w));
     must(words.length === 4 && words.every((w) => w.length === 4), '窓には四文字の語を四行入れてください。');
     const masks = [0, 1, 2, 5]
         .map((x) => spins([x]).flat())
         .reduce((a, orbit) => a.flatMap((p) => orbit.map((x) => sorted([...p, x]))), [[]]);
+    return { words, masks };
+}
+export function windows(d) {
+    const { words, masks } = prepareWindows(d);
+    let visits = 0;
     const items = [];
     for (const m of masks) {
         const board = [];
@@ -200,8 +211,9 @@ export function windows(d) {
         const reads = (n) => new Set(options(n).map((v) => v.map((x) => board[x]).join('')));
         for (const a of m)
             for (const b of m) {
+                if (a >= b) continue;
+                visits++;
                 if (
-                    a >= b ||
                     options(a).filter((v) => v.includes(b)).length !== 1 ||
                     reads(a).size < 2 ||
                     reads(b).size < 2
@@ -217,7 +229,7 @@ export function windows(d) {
             }
     }
     must(items.length, '片方の証言だけでも別の読みが残るよう、四語の文字を変えてください。');
-    return { items, note: '256配置 × 6組を検査 ・ 二つの証言がともに必要' };
+    return { items, visits, note: '256配置 × 6組を検査 ・ 二つの証言がともに必要' };
 }
 export function windowSolutions(p) {
     return poses(p.holes).map((holes, i) =>
@@ -237,7 +249,7 @@ export function folded(width, turns) {
     }
     return stacks;
 }
-export function fold(d) {
+export function prepareFold(d) {
     const a = units(d.light),
         b = units(d.shade);
     must(
@@ -247,6 +259,10 @@ export function fold(d) {
     const times = Math.log2(a.length),
         n = 2 * a.length;
     const [left, right] = folded(n, times).map((s) => sorted(s.map(Math.abs)));
+    return { a, b, times, left, right };
+}
+export function fold(d) {
+    const { a, b, times, left, right } = prepareFold(d);
     const items = [0, 1].map((i) => {
         const strip = [];
         [left, right].forEach((s, j) => s.forEach((c, k) => (strip[c - 1] = (i === j ? a : b)[k])));
@@ -257,7 +273,7 @@ export function fold(d) {
             clues: [clue('side', i, '針を通すのは' + (i ? '右' : '左') + 'の束')],
         };
     });
-    return { items, note: '元位置と紙の表裏を追跡 ・ 二つの束を復元' };
+    return { items, visits: items.length, note: '元位置と紙の表裏を追跡 ・ 二つの束を復元' };
 }
 export function foldSolutions(p) {
     return folded(p.strip.length, p.times).map((s, i) => {

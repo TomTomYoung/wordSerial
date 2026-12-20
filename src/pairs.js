@@ -98,5 +98,5 @@ export function findPairs(pool, key, goal, other, unit, cap = 250) {
     step(0);
     if (!output.length)
         throw Error(stopped ? '探索上限です。候補を絞ってください。' : '左右の札を重複なく割り当てられません。');
-    return { output, stopped, counts };
+    return { output, stopped, counts, visits: visited };
 }

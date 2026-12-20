@@ -77,6 +77,7 @@ export function machine(d) {
     return {
         items,
         ranking: ranking.slice(0, 12),
+        visits: names.length,
         note: remaining.length + ' 規則が見本と一致 ・ 試験札 ' + words.length + ' 枚を比較',
     };
 }
@@ -93,7 +94,7 @@ export function machineSolutions(p) {
 
 // Row and column constraints. Generate from a target and publish a word bank with distractors.
 
-export function squares(d) {
+export function prepareSquares(d) {
     const target = units(d.square),
         n = target.length;
     must(n >= 2 && n <= 5, '一番右の列は2〜5文字です。');
@@ -101,7 +102,11 @@ export function squares(d) {
     must(words.length <= 1000, '同じ長さの候補を1,000語以内にしてください。');
     const bank = words.sort();
     const p = { kind: 'square', bank, n, clues: [] };
-    const { matches, stopped } = fillSquare(p, target);
+    return { p, target, n };
+}
+export function squares(d) {
+    const { p, target, n } = prepareSquares(d);
+    const { matches, stopped, visits } = fillSquare(p, target);
     must(
         matches.length,
         stopped
@@ -114,7 +119,7 @@ export function squares(d) {
             clue('row' + i, facts['row' + i], i + 1 + ' 行目の先頭は「' + facts['row' + i] + '」'),
         ),
     }));
-    return { items, stopped, note: '行の重複なし ・ 縦横とも候補から選択' };
+    return { items, stopped, visits, note: '行の重複なし ・ 縦横とも候補から選択' };
 }
 export function fillSquare(p, goal = null) {
     const { n, bank } = p,
@@ -161,7 +166,7 @@ export function fillSquare(p, goal = null) {
         }
     }
     step(0);
-    return { matches, stopped };
+    return { matches, stopped, visits };
 }
 
 export const segments = [
@@ -197,7 +202,7 @@ export function sticks(d) {
         items.length,
         'その数字へ一本の移動で変えられる数字はありません。例として 2 や 3 を試してください。',
     );
-    return { items, note: '七本の配置から、一度の移動で届く数字を逆算' };
+    return { items, visits: segments.length, note: '七本の配置から、一度の移動で届く数字を逆算' };
 }
 export function stickSolutions(p) {
     const a = segments[p.digit];
@@ -252,7 +257,7 @@ export function soundSolutions(p) {
 }
 
 // The same station can emit different letters on subsequent visits.
-export function routes(d) {
+export function prepareRoutes(d) {
     const route = lines(d.route).map((row) => row.split(/\s+/));
     must(
         route.length && route.length <= 30 && route.every((a) => a.length === 3),
@@ -271,7 +276,11 @@ export function routes(d) {
     const target = units(d.routeTarget);
     must(target.length && target.length <= 14, '答えは1〜14字にしてください。');
     const p = { kind: 'route', graph, len: target.length };
-    const { matches, stopped } = walk(p, target);
+    return { p, target };
+}
+export function routes(d) {
+    const { p, target } = prepareRoutes(d);
+    const { matches, stopped, visits } = walk(p, target);
     must(
         matches.length,
         stopped ? '経路の探索上限です。候補を絞ってください。' : '指定した答えに届く経路がありません。',
@@ -280,7 +289,7 @@ export function routes(d) {
         ...p,
         clues: Object.entries(facts).map(([k, v]) => clue(k, v, +k.slice(1) + 1 + ' 文字目は ' + v + ' 駅')),
     }));
-    return { items, stopped, note: '先頭の駅から開始 ・ 再訪ごとに読む文字を更新' };
+    return { items, stopped, visits, note: '先頭の駅から開始 ・ 再訪ごとに読む文字を更新' };
 }
 export function walk(p, goal = null) {
     const nodes = new Map(p.graph.map((n) => [n.name, n])),
@@ -312,11 +321,11 @@ export function walk(p, goal = null) {
         counts.set(node.name, k);
     }
     visit(p.graph[0], 0, '');
-    return { matches, stopped };
+    return { matches, stopped, visits };
 }
 
 // Closed, editable facts. One reading can denote multiple entities.
-export function ledger(d) {
+export function prepareLedger(d) {
     const facts = lines(d.table).map((row) => row.split(/[|｜\t]/).map(clean));
     must(
         facts.length && facts.length <= 500 && facts.every((a) => a.length === 4 && a.every(Boolean)),
@@ -325,7 +334,11 @@ export function ledger(d) {
     const keys = lines(d.keys);
     must(keys.length && keys.length <= 12, '読みを1〜12行指定してください。');
     const p = { kind: 'ledger', keys, facts };
-    const { matches, stopped } = entries(p);
+    return { p };
+}
+export function ledger(d) {
+    const { p } = prepareLedger(d);
+    const { matches, stopped, visits } = entries(p);
     const groups = new Set(matches.filter((r) => r.facts.shared).map((r) => r.facts.first));
     must(
         groups.size,
@@ -337,6 +350,7 @@ export function ledger(d) {
             clues: [clue('shared', true, '所属はすべて同じ'), clue('first', group, '最初の所属は ' + group)],
         })),
         stopped,
+        visits,
         note: '同音の別表記と、印の一致を別々に検査',
     };
 }
@@ -344,6 +358,7 @@ export function entries(p) {
     const cols = p.keys.map((k) => p.facts.filter((r) => r[1] === k));
     const matches = [],
         rows = [];
+    let visits = 0;
     let stopped = false;
     if (cols.every((c) => c.length))
         (function next(i) {
@@ -361,11 +376,12 @@ export function entries(p) {
                 );
             } else
                 for (const r of cols[i]) {
+                    visits++;
                     rows.push(r);
                     next(i + 1);
                     rows.pop();
                     if (stopped) return;
                 }
         })(0);
-    return { matches, stopped };
+    return { matches, stopped, visits };
 }

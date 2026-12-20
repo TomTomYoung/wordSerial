@@ -22,6 +22,8 @@ import {
     walk,
     entries,
 } from './models.js';
+import { generateNodes, enumerateNodes } from './recipes.js';
+import { smallest } from './finite.js';
 import { erase } from './text.js';
 const generators = {
     trace: backwards,
@@ -36,11 +38,12 @@ const generators = {
 };
 export function generate(d) {
     must(Object.hasOwn(generators, d.kind), '形式を選んでください。');
-    return generators[d.kind](d);
+    return d.byNodes ? generateNodes(d) : generators[d.kind](d);
 }
 
 // This function receives only the material shown on the puzzle sheet.
 export function enumerate(p) {
+    if (p.byNodes) return enumerateNodes(p);
     switch (p.kind) {
         case 'square':
             return fillSquare(p);
@@ -92,6 +95,14 @@ export function reduceClues(p, enabled, space = enumerate(p)) {
         if (verify(p, next, space).unique) keep = next;
     }
     return keep;
+}
+export function minimumClues(p, enabled, space = enumerate(p), budget) {
+    const proof = verify(p, enabled, space);
+    must(proof.unique, '答えを一つに絞り、検証を完了してください。');
+    const conflicts = space.matches
+        .filter((m) => m.answer !== proof.answers[0])
+        .map((m) => enabled.filter((i) => !satisfies(p, m, p.clues[i])));
+    return smallest(enabled, conflicts, budget);
 }
 export function publish(p, ids) {
     const clues = ids.map((i) => p.clues[i]);
