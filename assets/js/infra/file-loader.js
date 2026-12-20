@@ -10,6 +10,7 @@
  * @exports listJsonFiles, fetchJson, parseBagData, exportBagData
  */
 
+import { isEntry } from '../studio/text.js';
 import { nowISO } from '../core/utils.js';
 
 const BAG_DIR = './data/bags/';
@@ -71,7 +72,22 @@ export function parseBagData(rawJson) {
         }
         for (const word of values) words.push(word);
     }
-    return { words, name: saved && typeof data.name === 'string' ? data.name : '', saved };
+    const result = { words, name: saved && typeof data.name === 'string' ? data.name : '', saved };
+    // Retain senses independently of the unique word list.
+    const records = saved ? data.entries : entries.filter(e => typeof e === 'object' && e);
+    if (records != null && (!Array.isArray(records) || !records.every(isEntry))) {
+        throw new Error('辞書の見出し・語義・読みの形式を確認してください。');
+    }
+    if (records?.length) result.entries = records;
+    if (saved && Array.isArray(data.occurrences) && data.occurrences.every(x=>typeof x==='string'&&!/[\r\n]/.test(x))) {
+        result.occurrences = data.occurrences;
+    }
+    if (saved && Array.isArray(data.traces) && data.traces.every(t=>t && typeof t.input==='string'
+        && typeof t.output==='string' && Array.isArray(t.gone) && t.gone.every(Number.isInteger)
+        && Array.isArray(t.kept) && t.kept.every(Number.isInteger) && typeof t.removed==='string')) {
+        result.traces = data.traces;
+    }
+    return result;
 }
 
 export function toCsv(items) {
@@ -92,7 +108,8 @@ export function exportBagData(bag, format) {
         const data = {
             name: bag.name,
             id: bag.id,
-            items: Array.from(bag.items)
+            items: Array.from(bag.items),
+            entries: bag.meta.entries, occurrences: bag.meta.occurrences, traces: bag.meta.traces
         };
         blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
         filename = `${bag.name || 'bag'}_${stamp}.json`;

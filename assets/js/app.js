@@ -26,3 +26,25 @@ function refresh() {
 }
 REG.on('change', refresh);
 refresh();
+
+// Keep the original word-list workspace live while switching views.
+let workshop;
+async function showWorkshop(bag) {
+    workshop ??= import('./studio/app.js');
+    const {openWorkshop} = await workshop;
+    if(location.hash === '#studio') openWorkshop(bag);
+}
+function navigate() {
+    const active = location.hash === '#studio';
+    document.querySelector('.app').hidden = active;
+    document.querySelector('#studio').hidden = !active;
+    if(active) showWorkshop();
+}
+document.addEventListener('send-to-workshop', e => {
+    history.pushState(null,'','#studio');
+    document.querySelector('.app').hidden=true;
+    document.querySelector('#studio').hidden=false;
+    showWorkshop(e.detail);
+});
+addEventListener('hashchange',navigate);
+navigate();

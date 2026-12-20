@@ -78,12 +78,12 @@ export async function op_append(bag, prefix, suffix, { normalizeBefore = false, 
     );
 }
 
-export async function op_anagram(bag, { normalizeBefore = false, hooks = {} } = {}) {
+export async function op_anagram(bag, seed, { normalizeBefore = false, hooks = {} } = {}) {
     return runProgressiveOp(
         `${bag.name} → anagram`,
         { op: 'anagram', src: bag.id, normalize_before: normalizeBefore },
         async (h) => {
-            await anagram(bag.items, null, h);
+            await anagram(bag.items, { seed }, h);
         },
         hooks
     );

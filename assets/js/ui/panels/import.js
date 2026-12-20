@@ -5,14 +5,18 @@ import { REG } from '../../domain/models/registry.js';
 import { commit, transact, status } from '../components/bag-list.js';
 import { normNFKC } from '../../core/text.js';
 
-function add(name, words, from, saved = false) {
+function add(name, words, from, data = {}) {
     const items = new Set();
     for (const word of words) {
-        const value = saved ? word : normNFKC(word);
+        const value = data.saved ? word : normNFKC(word);
         if (value.trim()) items.add(value);
     }
-    if (!items.size && !saved) throw new Error('単語がありません。1行に1語ずつ入力してください。');
-    const bag = new Bag(name || 'リスト ' + (REG.all().length + 1), items, { from });
+    if (!items.size && !data.saved) throw new Error('単語がありません。1行に1語ずつ入力してください。');
+    const bag = new Bag(name || 'リスト ' + (REG.all().length + 1), items, {
+        from, entries: data.entries, traces: data.traces,
+        occurrences: data.occurrences ?? (words.length === items.size ? undefined :
+            words.map(w => data.saved ? w : normNFKC(w)).filter(Boolean))
+    });
     REG.add(bag);
     commit(bag, '追加', words.length - items.size);
 }
@@ -30,7 +34,7 @@ export function initImportPanel() {
     el('#btnLoad').onclick = () => transact(async () => {
         const file = preset.value;
         const data = await fetchJson(file);
-        add(file.replace(/\.json$/i, ''), data.words, '辞書');
+        add(file.replace(/\.json$/i, ''), data.words, '辞書', data);
     }, '辞書を読み込んでいます…');
 
     const picker = el('#filePick');
@@ -42,7 +46,7 @@ export function initImportPanel() {
         transact(async () => {
             const text = await file.text();
             const data = /\.txt$/i.test(file.name) ? { words: text.split(/\r?\n/) } : parseBagData(text);
-            add(data.name || file.name.replace(/\.(json|txt)$/i, ''), data.words, 'ファイル', data.saved);
+            add(data.name || file.name.replace(/\.(json|txt)$/i, ''), data.words, 'ファイル', data);
         }, 'ファイルを読み込んでいます…');
     };
 

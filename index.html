@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Word Serial Lab｜単語リストの整理・比較</title>
+  <title>Word Serial Lab｜単語の加工と謎解き工房</title>
   <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/studio.css">
 </head>
 <body>
   <div class="app">
@@ -15,6 +16,7 @@
         <circle cx="31" cy="13" r="2.5" fill="#ffd08b"/><circle cx="11" cy="29" r="2.5" fill="#ffd08b"/>
       </svg>
       <div><h1>Word Serial Lab</h1><p class="muted">単語リストの整理・比較</p></div>
+      <a class="to-studio" href="#studio">謎解き工房を開く　↗</a>
       <div class="history-actions">
         <button id="btnUndo" disabled>元に戻す</button>
         <button id="btnRedo" disabled>やり直す</button>
@@ -435,11 +437,38 @@
       <button data-k="snapshot" hidden>途中結果を複製</button>
       <div class="bag-actions">
         <button data-k="reapply">再計算</button>
+        <button data-k="studio">工房に送る</button>
         <button data-k="duplicate">複製</button>
         <button data-k="remove">削除</button>
       </div>
     </details>
   </template>
+  <div id="studio" hidden>
+    <div class="studio-bar">
+      <div class="brand"><span class="mark"><i></i><i></i><i></i></span>Word Serial <span>謎解き工房</span></div>
+      <nav id="studio-nav" aria-label="謎解き工房">
+        <button data-page="bank">素材庫</button>
+        <a href="#controls">単語加工</a>
+        <button data-page="graph">ノード設計</button>
+        <button data-page="build">作問</button>
+        <button data-page="check">検証</button>
+        <button data-page="play">出題</button>
+      </nav>
+      <details class="file-menu"><summary>保存・開く</summary>
+        <div class="menu-body">
+          <button id="saveLocal">この端末に保存</button>
+          <button id="openLocal">端末の保存を開く</button>
+          <button id="saveWork">プロジェクトを書き出す</button>
+          <button id="openWork">プロジェクトを開く</button>
+          <input hidden type="file" id="workFile" accept=".json">
+        </div>
+      </details>
+    </div>
+    <main class="studio-main">
+      <div id="flash" role="status" hidden></div>
+      <div id="bench"></div>
+    </main>
+  </div>
   <script src="assets/js/app.js" type="module"></script>
 </body>
 </html>

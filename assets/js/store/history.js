@@ -13,6 +13,7 @@
 import { REG } from '../domain/models/registry.js';
 
 const history = [];
+const itemCache = new WeakMap();
 let historyIndex = -1;
 
 // Event listeners for UI updates could be registered here, 
@@ -33,7 +34,7 @@ function notifyUpdate() {
 }
 
 export function captureState() {
-    const snapshot = REG.serialize();
+    const snapshot = REG.serialize(itemCache);
     // Truncate future
     if (historyIndex < history.length - 1) {
         history.splice(historyIndex + 1);
