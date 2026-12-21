@@ -71,7 +71,7 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     player.close()
     p.set_input_files('.trials [type=file]', record)
     expect(p.locator('.trial-results')).to_contain_text('試遊 2')
-    p.locator('.trial-results summary').last.click()
+    p.locator('.trial-results details:has([data-rule="1"]) summary').click()
     assert not p.locator('.trial-results img').count()
     p.select_option('[data-rule]', '2')
     expect(p.locator('.trial-results')).to_contain_text('確認済み1件')
@@ -87,7 +87,7 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     expect(p.locator('[data-interpret="1"]')).to_have_value('位置の図を添える')
     p.locator('.trial-results summary').first.click()
     p.click('[data-remove-trial="0"]')
-    expect(p.locator('.trial-results details')).to_have_count(1)
+    expect(p.locator('.trial-results [data-remove-trial]')).to_have_count(1)
     p.click('[data-page=play]')
     puzzle = get(p, '#publicOut', 'public.json').read_text()
     assert '位置の図を添える' not in puzzle and 'trials' not in puzzle

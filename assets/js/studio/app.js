@@ -71,6 +71,7 @@ function switchKind(kind) {
     clearText();
     Object.assign(p, drafts.get(kind) ?? { draft: defaults(kind) });
     editor();
+    $('#kind').focus({ preventScroll: true });
     launch(true);
 }
 const selected = () => batch?.items[p.chosen];
@@ -105,7 +106,7 @@ function feed(values) {
     p.draft.pool = text;
     reset();
     go('build');
-    flash('「消えた位置」の「読む語の候補」を更新しました。条件を確認して「候補を探す」を押してください。');
+    flash('「消えた位置」の「読む語の候補」欄に素材を入れました。条件を確認して「候補を探す」ボタンを押してください。');
 }
 function clearText() {
     Object.assign(p, { title: '', intro: '', next: '', hints: '' });
@@ -124,7 +125,7 @@ function go(dest, scroll = true) {
     else if (dest === 'build') editor();
     else if (!batch) {
         host.innerHTML =
-            '<div class="box"><h2>まだ問題がありません</h2><p>作問で素材を選び「候補を探す」を押してください。</p><button class="major" id="start">作問へ</button></div>';
+            '<div class="box"><h2>まだ問題がありません</h2><p>作問画面で条件を確認し、「候補を探す」ボタンを押してください。</p><button class="major" id="start">作問へ</button></div>';
         $('#start').onclick = () => go('build');
     } else if (dest === 'check') audit();
     else handout();
@@ -143,10 +144,11 @@ function launch(keep = false) {
             batch = result;
             choose(Math.min(p.chosen, batch.items.length - 1), keep);
         } else reset();
-        if (['build', 'check', 'play'].includes(page)) go(page, false);
+        if (page === 'build') refreshPreview(error);
+        else if (['check', 'play'].includes(page)) go(page, false);
         if (error) flash(error, true);
-        else if (innerWidth <= 800 && page === 'build' && !keep)
-            $('#results').scrollIntoView({ block: 'start' });
+        else if (page === 'build' && !keep)
+            $('#candidatePanel').scrollIntoView({ block: 'nearest' });
     };
     thread.onmessage = safe((e) => finish(e.data.batch, e.data.error));
     thread.onerror = () => finish(null, '探索を実行できません。HTTP または HTTPS で開き直してください。');
@@ -195,24 +197,30 @@ function editor() {
     };
     const bankKey = kind === 'trace' ? 'pool' : kind === 'square' ? 'squareWords' : '';
     host.innerHTML =
-        '<div class="page-title"><h1>作問</h1><span>条件から素材を探し、手がかりを調整する</span></div>' +
-        '<div class="split"><section class="box controls"><div class="spread"><h2>仕掛けを選ぶ</h2><small class="tag">' +
-        '対応モデル ' + level +
-        '</small></div>' +
-        '<select id="kind" aria-label="仕掛け">' +
+        '<div class="split build-grid"><section class="box format-panel">' +
+        '<div class="panel-label"><small>選択欄</small><label for="kind">仕掛けを選ぶ</label></div>' +
+        '<select id="kind" aria-describedby="kindHelp">' +
         Object.entries(catalog)
             .map(
                 ([k, [name]]) =>
                     '<option value="' + k + '" ' + (k === kind ? 'selected' : '') + '>' + name + '</option>',
             )
             .join('') +
-        '</select><p class="sub">' +
-        blurb +
-        '</p><div class="field-example"><b>入力例の読み方</b><p>' + examples[kind] + '</p>' +
+        '</select><p class="sub" id="kindHelp">文字を消す、紙を折るなど、解き方を選ぶと候補が出ます。</p>' +
+        '<details class="format-example"><summary>「' + catalog[kind][0] + '」の仕組みと入力例</summary>' +
+        '<div class="field-example"><p>' + blurb + '</p><p>' + examples[kind] + '</p>' +
         (kind === 'trace' ? '<div class="guide-links"><button data-locate="cond-seeds">消す前の語の欄へ</button><button data-locate="cond-pool">読む語の候補の欄へ</button></div>' : '') +
-        '</div><label class="inverse-switch"><input type="checkbox" id="byNodes" ' +
-        (p.draft.byNodes ? 'checked' : '') +
-        '>汎用ノードで作問・検証</label><small class="sub">初めはオフで進めます。オンにすると、文字を消す・拾うなどの工程単位で同じ形式を組み立てます。</small>' +
+        '<small>対応モデル ' + level + '（仕掛けの分類）</small></div></details></section>' +
+        '<section class="box" id="candidatePanel" aria-labelledby="candidateTitle">' +
+        '<div class="spread"><div class="panel-label"><small>結果パネル</small><h2 id="candidateTitle">作問候補</h2></div>' +
+        '<div id="candidateNav"></div></div>' +
+        '<div class="candidate-row"><div id="candidateStatus" role="status"></div>' +
+        '<button id="inspect" disabled>別解・手がかりを検査</button></div>' +
+        '<div class="spread" id="candidateHelp"></div></section>' +
+        '<section class="box controls" id="conditions" aria-labelledby="conditionsTitle">' +
+        '<div class="spread search-tools"><h2 id="conditionsTitle">条件を編集</h2>' +
+        '<button class="major" id="search" aria-controls="candidatePanel results">候補を探す</button></div>' +
+        '<p class="sub">入力を変えたら「候補を探す」ボタンで結果を更新します。</p>' +
         (p.draft.byNodes && extra[kind]
             ? field('nodeGoal', '作りたい答え（任意）', p.draft.nodeGoal || '', null, extra[kind])
             : '') +
@@ -234,8 +242,12 @@ function editor() {
               (p.wordlist ? '<option value="bank">素材庫　' + esc(p.origin) + '</option>' : '') +
               '</select></details>'
             : '') +
-        '<div class="spread"><button id="resetKind">作例に戻す</button><button class="major" id="search">候補を探す　→</button></div></section>' +
-        '<section id="results"></section></div>';
+        '<button id="resetKind">作例に戻す</button>' +
+        '<div><label class="inverse-switch"><input type="checkbox" id="byNodes" ' +
+        (p.draft.byNodes ? 'checked' : '') +
+        '>汎用ノードで作問・検証</label><small class="help">オンにすると、文字を消す・拾うなどの工程に分けて同じ形式を組み立てます。初めはオフで試せます。</small></div></section>' +
+        '<section id="results" aria-label="候補の詳しい解き方"></section></div>';
+    $('#inspect').onclick = () => go('check');
     $('#kind').onchange = (e) => switchKind(e.target.value);
     $('#byNodes').onchange = (e) => {
         reset();
@@ -256,7 +268,8 @@ function editor() {
     for (const [k] of fields)
         $('#cond-' + k).oninput = (e) => {
             p.draft[k] = e.target.value;
-            if (worker || batch) {
+            if (worker || batch || $('#flash').classList.contains('bad')) {
+                flash('');
                 reset();
                 refreshPreview();
             }
@@ -311,8 +324,11 @@ function pages() {
 function wirePages() {
     const len = batch.items.length;
     const change = (i) => {
+        const focusId = document.activeElement?.closest('.pager') && document.activeElement.id;
         choose((i + len) % len);
-        go(page, false);
+        if (page === 'build') refreshPreview();
+        else go(page, false);
+        if (focusId) $('#' + focusId)?.focus({ preventScroll: true });
     };
     $('#prev').onclick = () => change(p.chosen - 1);
     $('#next').onclick = () => change(p.chosen + 1);
@@ -356,33 +372,28 @@ function answerBoard() {
         '</div>'
     );
 }
-function refreshPreview() {
-    $('#search').textContent = worker ? '探索を中止' : '候補を探す　→';
+function refreshPreview(error) {
+    $('#search').textContent = worker ? '探索を中止' : '候補を探す';
+    $('#inspect').disabled = !batch;
     const box = $('#results');
+    const status = $('#candidateStatus');
+    const help = $('#candidateHelp');
+    $('#candidateNav').innerHTML = batch ? pages() : '';
     if (!batch) {
-        box.innerHTML =
-            '<div class="box empty-preview"><b>' +
-            (worker ? '素材を探索しています…' : '条件を変更しました') +
-            '</b><p class="sub">' +
-            (worker ? '検索中も中止や条件の変更ができます。' : '「候補を探す」で新しい問題を組み立てます。') +
-            '</p></div>';
+        status.textContent = worker ? '候補を探しています…' : error ? '候補を作れませんでした' : '条件を変更しました';
+        help.textContent = worker ? '探索中も条件を変更できます。' : '「候補を探す」ボタンで結果を更新すると、検査できます。';
+        box.replaceChildren();
         return;
     }
     const r = proof.matches[solution];
-    box.innerHTML =
-        '<div class="box controls"><div class="spread"><div><span class="eyebrow">CANDIDATES</span><h2>作問候補</h2></div>' +
-        pages() +
-        '</div>' +
-        '<p class="sub">' + (batch.items.length > 1 ? '「‹」「›」で問題の案を切り替えます。別の案を選ぶと公開する手がかりは全て選択に戻ります。' : '') +
-        esc(batch.note) +
-        (batch.stopped ? ' ・ 探索上限により一部のみ表示' : '') +
-        '</p>' +
-        '<div class="answer-bar"><div><small>読み取れる答え</small><strong>' +
+    status.innerHTML = '<div class="answer-bar"><div><small>読み取れる答え</small><strong>' +
         esc(proof.answers.slice(0, 4).join(' ／ ') || 'なし') +
         (proof.answers.length > 4 ? ' …' : '') +
-        '</strong></div>' +
-        badge() +
-        '</div>' +
+        '</strong></div>' + badge() + '</div>';
+    help.innerHTML = '<span>検査ボタンで別解を調べます。</span>' +
+        '<button class="jump" data-locate="results">解き方へ ↓</button>';
+    box.innerHTML =
+        '<div class="box controls"><h2>候補 ' + (p.chosen + 1) + ' の解き方</h2>' +
         answerBoard() +
         '<p class="explain">' +
         esc(r?.path || '') +
@@ -392,7 +403,10 @@ function refreshPreview() {
               esc(space.matches.find((a) => a.mirror !== r.mirror)?.answer ?? '—') +
               '</b> と読めます。</p>'
             : '') +
-        '<div class="spread"><button id="inspect">別解・手がかりを検査</button><button class="major" id="issue">問題を仕上げる　→</button></div>' +
+        '<p class="sub">' + esc(batch.note) +
+        (batch.stopped ? ' ・ 探索上限により一部のみ表示' : '') +
+        (batch.items.length > 1 ? '<br>作問候補の「‹」「›」ボタンで案を切り替えると、手がかりはすべて公開に戻ります。' : '') +
+        '</p><button class="major" id="issue">問題を仕上げる　→</button>' +
         (r ? '<div class="hstack"><button id="expandGraph">この候補をノード設計に展開</button>' +
             '<button id="appendGraph">今の設計に追加</button></div>' : '') +
         (p.draft.kind === 'trace' && r
@@ -402,7 +416,6 @@ function refreshPreview() {
         rankingPanel();
     wirePages();
     wireRanking();
-    $('#inspect').onclick = () => go('check');
     $('#issue').onclick = () => go('play');
     if ($('#expandGraph')) {
         const expand = (append) => {

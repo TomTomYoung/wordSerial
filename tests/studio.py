@@ -37,6 +37,48 @@ with sync_playwright() as pw:
     page.wait_for_selector('#studio-nav [data-page=build][aria-pressed=true]')
     assert page.is_hidden('.app') and not page.url.endswith('#studio')
     text('.answer-bar','ほたる')
+    # First-time users should find the controls themselves, in reading order.
+    assert page.get_by_role('combobox',name='仕掛けを選ぶ',exact=True).count()==1
+    panel = page.get_by_role('region',name='作問候補',exact=True)
+    assert panel.get_by_role('button',name='別解・手がかりを検査',exact=True).count()==1
+    assert page.get_by_role('button',name='候補を探す',exact=True).count()==1
+    assert not page.locator('#workGuide [data-locate]').count()
+    for w in [1280,1046,820,768,390,375,320]:
+        page.set_viewport_size({'width':w,'height':800})
+        assert page.evaluate("""() => {
+            const rect = q => document.querySelector(q).getBoundingClientRect()
+            const kind = rect('#kind'), panel = rect('#candidatePanel')
+            const answer = rect('.answer-bar'), inspect = rect('#inspect'), search = rect('#search')
+            const ordered = innerWidth > 800 ? kind.right <= panel.left : kind.bottom <= panel.top
+            return ordered && kind.top >= 0 && panel.bottom <= search.top && search.bottom <= innerHeight
+                && inspect.top >= panel.top && inspect.bottom <= panel.bottom
+                && inspect.top <= answer.bottom + 16 && document.documentElement.scrollWidth <= innerWidth
+        }"""), w
+    page.set_viewport_size({'width':375,'height':800})
+    click('#candidateHelp [data-locate=results]')
+    assert 0 <= page.locator('#results h2').first.bounding_box()['y'] < 100
+    click('.word-source [data-word="ほうこ"]')
+    assert page.evaluate("""() => {
+        const el = document.activeElement
+        return el.id === 'cond-pool' && el.value.slice(el.selectionStart,el.selectionEnd) === 'ほうこ'
+    }""")
+    page.fill('#cond-other','')
+    assert page.is_disabled('#inspect') and not page.locator('.answer-bar').count()
+    assert not page.locator('#issue').count()
+    click('#search')
+    text('.answer-bar','ほたる')
+    assert page.is_enabled('#inspect') and page.locator('#inspect').bounding_box()['y'] >= 0
+    page.fill('#cond-target','')
+    click('#search')
+    page.wait_for_selector('#flash.bad')
+    assert page.is_disabled('#inspect') and not page.locator('#results .trace-board').count()
+    page.fill('#cond-target','ほたる')
+    assert page.is_hidden('#flash')
+    click('#resetKind')
+    text('.answer-bar','ほたる')
+    assert page.input_value('#cond-other')=='こたつ'
+    page.set_viewport_size({'width':1280,'height':840})
+    print('Workshop control order, placement, source selection and candidate refresh OK',flush=True)
     click('#studio-nav a[href="#controls"]')
     page.wait_for_selector('.app')
     page.fill('#pasteArea','テスト')
@@ -52,6 +94,8 @@ with sync_playwright() as pw:
     click('#next')
     text('.trace-board','わ')
     click('#inspect')
+    assert page.input_value('#candidate')=='2'
+    assert page.locator('#studio-nav [data-page=check]').get_attribute('aria-pressed')=='true'
     click('[data-clue="0"]')
     text('.paths','こたつ')
     click('#toPlay')
