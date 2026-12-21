@@ -1,3 +1,6 @@
+import { inputLabel, nodeExample } from './node-help.js';
+import { seriesPanel } from './series-panel.js';
+import { pairPanel } from './pair-panel.js';
 import { palette, wirePalette, operationMenu } from './palette.js';
 import { primitives } from './primitives.js';
 import { REG } from '../domain/models/registry.js';
@@ -39,13 +42,13 @@ export function materials({ p, host, $, go, flash, safe, feed }) {
         '<div class="split"><section class="box controls"><h2>素材を取り込む</h2><label>開いているリスト<select id="bankSource">' +
         bagChoices() +
         '</select></label>' +
-        '<p class="sub">収録辞書と読みの変換は「単語加工」から。リストの「工房に送る」で語義や削除位置も移せます。</p>' +
+        '<p class="sub">「開いているリスト」には「単語加工」で追加済みのものだけが出ます。選ぶと今の素材が入れ替わります。</p>' +
         '<label>JSON・TXT から<input type="file" id="bankFile" accept=".json,.txt"></label>' +
         '<label>直接入力　1行に1語<textarea id="words" rows="6" placeholder="たまご&#10;はたけ&#10;あした"></textarea></label>' +
         btn('wordsSet', '入力した語で置き換える') +
-        '<hr><h2>選んだ素材を使う</h2>' +
-        btn('toSearch', '右札の候補にする', 'major') +
-        btn('toNodes', '素材ノードとして追加') +
+        '<hr><h2>取り込んだ全件を使う</h2><p class="sub">検索してもこの3つの操作は全件が対象です。一部だけなら「一致した語を加工に送る」を使います。</p>' +
+        btn('toSearch', '作問の「読む語の候補」に入れる', 'major') +
+        btn('toNodes', 'ノード設計に「素材」として追加') +
         btn('toList', '単語加工に送る') +
         '</section><section class="box controls"><div class="spread"><h2 id="origin"></h2><span id="recordCount" class="tag"></span></div>' +
         '<label>語・読み・語義で検索<input type="search" id="needle" placeholder="例　影を落とす"></label><div class="spread"><span id="hits" class="sub"></span>' +
@@ -102,7 +105,9 @@ export function materials({ p, host, $, go, flash, safe, feed }) {
                         '</p></div>'
                     );
                 })
-                .join('') || '<p class="sub">左の入力欄か、単語加工のリストから素材を追加できます。</p>';
+                .join('') || '<p class="sub">「直接入力」に1行ずつ入れ、「入力した語で置き換える」を押してください。</p>';
+        for (const id of ['toSearch','toNodes','toList']) $('#'+id).disabled = !terms.length;
+        $('#filterList').disabled = !matches.length;
         $('#previousBank').disabled = !offset;
         $('#nextBank').disabled = offset + 30 >= matches.length;
     }
@@ -159,6 +164,7 @@ export function materials({ p, host, $, go, flash, safe, feed }) {
         );
         p.nodes.push({ op: 'source', value: p.wordlist });
         go('graph');
+        $('.graph-node:last-child').scrollIntoView({block:'center'});
     });
     $('#toList').onclick = safe(() => toBag(p.origin, terms));
     $('#filterList').onclick = safe(() =>
@@ -175,6 +181,8 @@ export function graphPanel(ctx) {
     host.innerHTML =
         '<div class="page-title"><h1>ノード設計</h1><span>' + nodes.length + ' / 48 工程　' +
         Object.keys(operations).length + ' 種類の操作</span></div>' +
+        '<details class="box controls" id="autoPairs"></details>' +
+        '<details class="box controls" id="seriesCheck"><summary>連作を検査する　2問目の答えが先に分かってしまうとき</summary></details>' +
         palette +
         '<section class="box controls" id="inverse"></section>' +
         '<div class="box spread bar"><div class="hstack"><select aria-label="追加する操作" id="newOp">' +
@@ -186,8 +194,13 @@ export function graphPanel(ctx) {
         btn('resetGraph', '作例に戻す') +
         '</div><small id="opNote"></small></div>' +
         '<div id="flow" class="box"><div class="spread"><h2>接続と出力</h2><small id="previewMode"></small></div>' +
-        '<p class="sub">番号を押すと、その工程を編集できます。接続元の番号は操作名の下に表示します。</p>' +
+        '<p class="sub">番号を押して工程を編集します。「素材」の「全行で固定」は全行を一緒に使い、「1行ずつ候補」はどれか1行を選びます。後の工程の入力欄から、前の工程の番号と使う結果を選びます。各工程の「この工程の入力例と結果」で具体例を確認できます。</p>' +
         '<div id="flowSteps"></div></div><div class="canvas"></div>';
+    const stopPairs = pairPanel(ctx);
+    $('#seriesCheck').ontoggle = () => {
+        const section = $('#seriesCheck');
+        if (section?.open && !section.querySelector('#seriesReport')) seriesPanel(ctx);
+    };
     wirePalette(ctx);
     const inverse = inversePanel({ ...ctx, preview: (sources) => update(false, sources) });
     $('#flowSteps').onclick = (e) => {
@@ -235,13 +248,14 @@ export function graphPanel(ctx) {
                     '</b><button class="minus" aria-label="工程' +
                     (i + 1) +
                     'を削除">削除</button></div>' +
-                    '<div class="node-fields">' +
+                    '<div class="node-fields"><details><summary>この工程の入力例と結果</summary><p class="sub">' +
+                    esc(nodeExample(n.op)) + '</p><small>「／」で区切った部分は1行ずつ入力します。</small></details>' +
                     ['a', 'b']
                         .slice(0, count)
                         .map(
                             (k, j) =>
                                 '<label>' +
-                                (primitives[n.op]?.inputs[j] || '入力 ' + (j + 1)) +
+                                inputLabel(n.op,j) +
                                 '<select data-field="' +
                                 k +
                                 '">' +
@@ -284,7 +298,7 @@ export function graphPanel(ctx) {
                           esc(n.value) +
                           '</textarea></label>'
                         : '') +
-                    '<details class="contract"><summary>逆算と可逆性</summary>' +
+                    '<details class="contract"><summary>入力から何が分かるか・元に戻せるか</summary>' +
                     contracts[n.op]
                         .map(
                             (v, j) =>
@@ -337,7 +351,7 @@ export function graphPanel(ctx) {
                               port +
                               '">加工へ</button><button data-to="pool" data-port="' +
                               port +
-                              '">右札へ</button><button data-to="answer" data-port="' +
+                              '">「読む語の候補」へ</button><button data-to="answer" data-port="' +
                               port + '">答えにする</button></div></div>',
                       )
                       .join('');
@@ -409,5 +423,5 @@ export function graphPanel(ctx) {
         if (el.dataset.to === 'list') toBag('工程' + (i + 1) + '・' + ports[el.dataset.port], data);
         else feed(data);
     });
-    return inverse.stop;
+    return () => { stopPairs(); inverse.stop(); };
 }

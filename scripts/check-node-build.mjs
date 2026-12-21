@@ -54,3 +54,19 @@ for (const kind of Object.keys(catalog)) {
 }
 for (const item of Object.values(mixed)) check(item.puzzle(), item.goal);
 console.log('Standalone module syntax and embedded worker passed for 9 formats and both mixed puzzles.');
+
+// Exercise the portable worker's extra entry points and compare both inference profiles.
+self.onmessage({data:{pairs:{goal:'はな',key:'た',left:'たまご\nはたけ\nかるた',
+    right:'たから\nはたき\nまるた',first:'こはく',second:'まなつ'}}});
+assert.ok(reply.pairs?.items.length,reply.error);
+const draft=reply.pairs.items[0].draft;
+self.onmessage({data:{graph:draft,advice:true}});
+assert.equal(reply.design?.proof.unique,true);
+self.onmessage({data:{reasoning:reply.design.puzzle,options:{width:32,pairs:true,assume:true,unavailable:[]},compare:true}});
+assert.equal(reply.report?.rating.score,3);
+assert.equal(reply.alternative?.rating.score,6);
+draft.inverse.goal='こま';
+self.onmessage({data:{graph:draft,advice:true}});
+assert.equal(reply.design?.advice.alternate,'くつ');
+assert.equal(reply.design.advice.added[0].correct,'ご');
+console.log('Portable pair generator, inference profiles and evidence correction passed.');

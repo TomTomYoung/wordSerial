@@ -96,3 +96,19 @@ main > p { margin: 6px 0 16px; }
 @media (min-width: 781px) {
   .sidebar { position: sticky; top: 72px; max-height: calc(100dvh - 90px); overflow: auto; }
 }
+
+.guide, .field-example {
+  border-radius: 12px; padding: 14px 16px; background: #e4f3ee;
+  color: #173f38; font-size: .93rem; line-height: 1.7; overflow-wrap: anywhere;
+}
+.guide p, .field-example p { margin: 5px 0; }
+.guide details { margin-top: 7px; }
+.guide-links { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.guide-links a { color: #075e50; }
+#studio .guide-links button { font-size: .87rem; padding: 6px 10px; min-height: 36px; }
+#workGuide { margin-bottom: 18px; background: #fff; border: 1px solid var(--rule); border-left: 5px solid #087463; }
+.field-example { background: #fff6e2; color: #613f13; }
+.located, #studio .located { outline: 3px solid #d68112; outline-offset: 3px; }
+.read-row { font-size: .88rem; margin-bottom: 10px; color: #345d54; text-align: center; }
+.op-group .inline > label.source-name { flex: 1 1 140px; }
+@media print { #workGuide { display:none; } }

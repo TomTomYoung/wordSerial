@@ -78,7 +78,7 @@ export function machine(d) {
         items,
         ranking: ranking.slice(0, 12),
         visits: names.length,
-        note: remaining.length + ' 規則が見本と一致 ・ 試験札 ' + words.length + ' 枚を比較',
+        note: remaining.length + ' 規則が見本と一致 ・ 追加で試せる語 ' + words.length + ' 語を比較',
     };
 }
 export function machineSolutions(p) {

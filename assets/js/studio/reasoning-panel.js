@@ -2,7 +2,8 @@ import { createSearchWorker } from './worker-client.js';
 import { esc, sheet, describe, play } from './sheet.js';
 import { lines } from './text.js';
 import { techniques } from './reasoning.js';
-import { addTrial, eventNames, sameStudy, summarize, trialSummary } from './trials.js';
+import { expandPuzzle } from './composition.js';
+import { calibrate, studyPrediction, addTrial, eventNames, sameStudy, summarize, trialSummary } from './trials.js';
 import { mountTrial, trialHTML } from './trial-play.js';
 
 const seconds = (ms) => ms == null ? '未計測' : (ms / 1000).toLocaleString('ja-JP', { maximumFractionDigits: 1 }) + '秒';
@@ -113,7 +114,19 @@ export function renderSummary(rows) {
         }).join('');
 }
 
-function trialPanel(root, { p, puzzle, answer, save }) {
+export function calibrationText(rows) {
+    const r = calibrate(rows);
+    return '<details><summary>工房全体の試遊と推定点を比べる　'+r.total+'件</summary>' +
+        '<p>語を個別に絞る方法（第1版、32組、仮定あり）を基準にします。分母は途中終了を含む試遊件数です。推定点のない記録は'+r.missing+'件で、比較から外します。</p>' +
+        r.bands.map((b,i)=>'<p>'+['0〜1','2〜3','4〜5','6〜8'][i]+'点　ヒントなし正解 '+b.correct+' / '+b.n+' 件　途中終了 '+b.quit+'件</p>').join('')+
+        '<p>似た工程を一つの群にまとめ、1群ずつ外して残りから正解率を予測します。'+r.families+'群。'+
+        (r.evaluated ? '評価'+r.evaluated+'件の平均二乗誤差は点数帯別 '+r.loss.toFixed(3)+'、全体平均 '+r.baseline.toFixed(3)+'。小さいほど誤差が少なくなります。' :
+            '別の工程を使う問題の記録も必要です。')+(r.improved?'この記録では誤差が減りました。':'未校正です。')+
+        '試遊の人数や初見かどうかは未確認です。点数には自動反映しません。</p></details>';
+}
+
+function trialPanel(root, { p, puzzle, answer, save }, score) {
+    const prediction = score == null ? undefined : studyPrediction(puzzle.kind==='graph'?puzzle:expandPuzzle(puzzle),score);
     const q = (sel) => root.querySelector(sel);
     if (!answer?.trim() || answer.length > 512 || JSON.stringify(puzzle).length >= 20000) {
         root.innerHTML = '<p class="sub">試遊には、問題データが2万文字未満で答えが空でない1行・512文字以内の問題を使えます。</p>';
@@ -137,7 +150,7 @@ function trialPanel(root, { p, puzzle, answer, save }) {
     const results = q('.trial-results');
     function refresh(open) {
         const rows = p.trials.filter((r) => r.sheet === key);
-        results.innerHTML = renderSummary(rows);
+        results.innerHTML = renderSummary(rows) + calibrationText(p.trials);
         if (open !== undefined) results.querySelectorAll('details')[open].open = true;
         for (const field of results.querySelectorAll('[data-interpret]'))
             field.oninput = () => { rows[+field.dataset.interpret].interpretation = field.value; };
@@ -163,7 +176,7 @@ function trialPanel(root, { p, puzzle, answer, save }) {
     dialog.onclose = () => { if (!dialog.open) q('.session').replaceChildren(); };
     q('#localTrial').onclick = () => {
         mountTrial(q('.session'), game, play, (row) => {
-            addTrial(p, row, key);
+            addTrial(p, row, key, prediction);
             refresh();
         });
         dialog.showModal();
@@ -183,7 +196,7 @@ function trialPanel(root, { p, puzzle, answer, save }) {
                 if (f.size > 1500000) throw Error('記録が大きすぎます。');
                 const raw = JSON.parse(await f.text());
                 if (!root.isConnected) return;
-                addTrial(p, raw, key);
+                addTrial(p, raw, key, prediction);
                 added++;
             } catch (e) { errors.push(f.name + '　' + e.message); }
         }
@@ -198,8 +211,8 @@ const profiles = new WeakMap();
 export function mountReasoning(root, ctx) {
     const q = (sel) => root.querySelector(sel);
     root.innerHTML = '<div class="spread"><h2>推論と難度</h2><button id="reportJson" disabled>評価 JSON</button></div>' +
-        '<p class="sub">公開条件を一つずつ照合した推論例です。比較できる候補の数や使える知識を変えて、どこで行き詰まるか試せます。</p>' +
-        '<div class="hstack"><label>一度に比べる組<select id="compareWidth"><option>8</option><option selected>32</option><option>128</option></select></label>' +
+        '<p class="sub">解く人が試す手順の一例です。まず「組を残して比べる」を選び、「一つ仮定して矛盾を探す」を外すと、仮定なしで解けるか確認できます。点数が高いほど、この手順での負担が大きくなります。</p>' +
+        '<div class="hstack"><label>解き方<select id="strategy"><option value="single">候補を一つずつ絞る</option><option value="pairs">組を残して比べる</option></select></label><label>一度に比べる組<select id="compareWidth"><option>8</option><option selected>32</option><option>128</option></select></label>' +
         '<label class="toggle"><input type="checkbox" id="assume" checked>一つ仮定して矛盾を探す</label>' +
         '<button id="assess">再評価</button></div><div class="hstack techniques"></div>' +
         '<div class="replay" aria-live="polite"></div><section class="trials"></section>';
@@ -208,6 +221,7 @@ export function mountReasoning(root, ctx) {
     profiles.set(ctx.p, profile);
     q('#compareWidth').value = String(profile.width);
     q('#assume').checked = profile.assume;
+    q('#strategy').value = profile.pairs ? 'pairs' : 'single';
     let worker, initialized = false;
     const stop = () => {
         worker?.terminate();
@@ -223,7 +237,8 @@ export function mountReasoning(root, ctx) {
             if (el.checked) profile.unavailable.delete(el.value);
             else profile.unavailable.add(el.value);
         }
-        const options = { width: profile.width, assume: profile.assume, unavailable: [...profile.unavailable] };
+        profile.pairs = q('#strategy').value === 'pairs';
+        const options = { pairs:profile.pairs, width: profile.width, assume: profile.assume, unavailable: [...profile.unavailable] };
         const fail = (message) => {
             stop();
             out.textContent = message;
@@ -238,22 +253,25 @@ export function mountReasoning(root, ctx) {
                 if (data.error) return fail(data.error);
                 stop();
                 const r = data.report;
-                out.innerHTML = renderReport(r);
+                const label = report => (report.version === 'pairs/1' ? '組を残す' : '一つずつ絞る') +
+                    '　' + (report.rating ? report.rating.score+'点' : '保留');
+                out.innerHTML = '<div class="field-example"><b>'+label(r)+'　／　'+label(data.alternative)+
+                    '</b><p>同じ手がかり、比較上限、仮定の設定で比べています。下には選んだ解き方の手順を表示します。</p></div>' + renderReport(r);
                 download.disabled = false;
                 download.onclick = () => ctx.save('WordSerial-Reasoning.json', {
-                    format: 'wordserial-reasoning/1', puzzle: ctx.puzzle, options, report: r,
+                    format: 'wordserial-reasoning/1', puzzle: ctx.puzzle, options, report: r, alternative:data.alternative,
                 });
                 if (initialized) return;
                 initialized = true;
                 if (r.available.length) skills.innerHTML = '<b>使える知識</b>' + r.available.map((k) =>
                     '<label class="toggle"><input type="checkbox" ' + (profile.unavailable.has(k) ? '' : 'checked') +
                     ' value="' + k + '">' + techniques[k][0] + '</label>').join('');
-                if (r.proof.status === 'unique') trialPanel(q('.trials'), ctx);
+                if (r.proof.status === 'unique') trialPanel(q('.trials'), ctx, data.score);
             };
-            current.postMessage({ reasoning: ctx.puzzle, options });
+            current.postMessage({ reasoning: ctx.puzzle, options, compare:true });
         } catch (e) { fail(e.message); }
     }
-    skills.onchange = q('#compareWidth').onchange = q('#assume').onchange = q('#assess').onclick = run;
+    q('#strategy').onchange = skills.onchange = q('#compareWidth').onchange = q('#assume').onchange = q('#assess').onclick = run;
     run();
     return stop;
 }

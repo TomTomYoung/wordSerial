@@ -1,3 +1,4 @@
+import { examples, showGuide, pointTo } from './guide.js';
 import { mountReasoning } from './reasoning-panel.js';
 import { expandPuzzle, asDesign, combine, mixed } from './composition.js';
 import { createSearchWorker } from './worker-client.js';
@@ -13,6 +14,22 @@ import { graphPanel, materials, receive, bagChoices } from './materials.js';
 
 const $ = (sel) => document.querySelector('#studio ' + sel);
 const host = $('#bench');
+document.querySelector('#studio').addEventListener('click', (e) => {
+    const {locate,word} = e.target.dataset;
+    if (!locate) return;
+    const field = $('#'+locate);
+    pointTo(field);
+    if (word && field?.setSelectionRange) {
+        let start = 0;
+        for (const line of field.value.split('\n')) {
+            if (clean(line) === word) {
+                field.setSelectionRange(start,start+line.length);
+                break;
+            }
+            start += line.length+1;
+        }
+    }
+});
 let disposePanel;
 let p = fresh(),
     page = 'build',
@@ -88,7 +105,7 @@ function feed(values) {
     p.draft.pool = text;
     reset();
     go('build');
-    flash('右札を更新しました。条件を確認して「候補を探す」を押してください。');
+    flash('「消えた位置」の「読む語の候補」を更新しました。条件を確認して「候補を探す」を押してください。');
 }
 function clearText() {
     Object.assign(p, { title: '', intro: '', next: '', hints: '' });
@@ -101,6 +118,7 @@ function go(dest, scroll = true) {
     for (const el of document.querySelectorAll('#studio-nav button'))
         el.setAttribute('aria-pressed', String(el.dataset.page === dest));
     const ctx = { p, host, $, go, flash, safe, feed, save };
+    showGuide(ctx, dest, !!batch);
     if (dest === 'graph') disposePanel = graphPanel(ctx);
     else if (dest === 'bank') materials(ctx);
     else if (dest === 'build') editor();
@@ -173,13 +191,13 @@ function editor() {
     const extra = {
         sound: '出題する語を素材に、指定した拍で答えを作ります。同じ語は一度だけ使います。',
         ledger: '指定した印の並びが得られる所属を探します。',
-        rules: '本番の入力と試験札から、目標を出せる入力を探します。',
+        rules: '本番の入力と試す語から、目標を出せる入力を探します。',
     };
     const bankKey = kind === 'trace' ? 'pool' : kind === 'square' ? 'squareWords' : '';
     host.innerHTML =
         '<div class="page-title"><h1>作問</h1><span>条件から素材を探し、手がかりを調整する</span></div>' +
         '<div class="split"><section class="box controls"><div class="spread"><h2>仕掛けを選ぶ</h2><small class="tag">' +
-        level +
+        '対応モデル ' + level +
         '</small></div>' +
         '<select id="kind" aria-label="仕掛け">' +
         Object.entries(catalog)
@@ -190,9 +208,11 @@ function editor() {
             .join('') +
         '</select><p class="sub">' +
         blurb +
-        '</p><label class="inverse-switch"><input type="checkbox" id="byNodes" ' +
+        '</p><div class="field-example"><b>入力例の読み方</b><p>' + examples[kind] + '</p>' +
+        (kind === 'trace' ? '<div class="guide-links"><button data-locate="cond-seeds">消す前の語の欄へ</button><button data-locate="cond-pool">読む語の候補の欄へ</button></div>' : '') +
+        '</div><label class="inverse-switch"><input type="checkbox" id="byNodes" ' +
         (p.draft.byNodes ? 'checked' : '') +
-        '>汎用ノードで作問・検証</label>' +
+        '>汎用ノードで作問・検証</label><small class="sub">初めはオフで進めます。オンにすると、文字を消す・拾うなどの工程単位で同じ形式を組み立てます。</small>' +
         (p.draft.byNodes && extra[kind]
             ? field('nodeGoal', '作りたい答え（任意）', p.draft.nodeGoal || '', null, extra[kind])
             : '') +
@@ -209,7 +229,7 @@ function editor() {
             .join('') +
         '</div>' +
         (bankKey
-            ? '<details class="from-bank"><summary>リストから候補を入れる</summary><select aria-label="素材を選ぶ" id="useList">' +
+            ? '<details class="from-bank"><summary>リストから候補を入れる</summary><p class="sub">今の候補欄を選んだリストで置き換えます。空の場合は「単語加工」や「素材庫」で語を用意してください。</p><select aria-label="素材を選ぶ" id="useList">' +
               bagChoices() +
               (p.wordlist ? '<option value="bank">素材庫　' + esc(p.origin) + '</option>' : '') +
               '</select></details>'
@@ -309,7 +329,7 @@ function answerBoard() {
         return '<div class="sheet">' + sheet(publicSheet(), p, selectedProof) + '</div>';
     const { rows, unit } = selected();
     return (
-        '<div class="trace-board"><div class="trace-labels"><span>消す前</span><span>残る語</span><span>右札から拾う</span></div>' +
+        '<div class="trace-board"><p class="sub">取り消し線は消す文字、黄色は答えに使う文字です。上から1行ずつ読みます。</p><div class="trace-labels"><span>消す前の語</span><span>残った語</span><span>読む語</span></div>' +
         rows
             .map(([a, b, c], i) => {
                 const offset = selectedProof.cuts[i].gone[0] - 1;
@@ -324,7 +344,12 @@ function answerBoard() {
                     esc(b || '∅') +
                     '</div><div>' +
                     cells(c, selectedProof.mirror ? units(c, unit).length - 1 - offset : offset, 'hit') +
-                    '</div></div>'
+                    '</div></div><p class="read-row">' + (i + 1) + '行目　「' + esc(a) + '」の' + (offset + 1) +
+                    '番目を消し、「' + esc(c) + '」の' + (selectedProof.mirror ? '右' : '左') + 'から' +
+                    (offset + 1) + '番目の「' + esc(selectedProof.picked[i]) + '」を取ります。</p>' +
+                    (page !== 'build' ? '' : '<div class="guide-links word-source"><small>入力欄で見る</small>' +
+                    '<button data-locate="cond-' + (p.draft.seeds.trim() ? 'seeds' : 'pool') + '" data-word="' + esc(a) + '">' + esc(a) +
+                    '</button><button data-locate="cond-pool" data-word="' + esc(c) + '">' + esc(c) + '</button></div>')
                 );
             })
             .join('') +
@@ -348,7 +373,7 @@ function refreshPreview() {
         '<div class="box controls"><div class="spread"><div><span class="eyebrow">CANDIDATES</span><h2>作問候補</h2></div>' +
         pages() +
         '</div>' +
-        '<p class="sub">' +
+        '<p class="sub">' + (batch.items.length > 1 ? '「‹」「›」で問題の案を切り替えます。別の案を選ぶと公開する手がかりは全て選択に戻ります。' : '') +
         esc(batch.note) +
         (batch.stopped ? ' ・ 探索上限により一部のみ表示' : '') +
         '</p>' +
@@ -363,7 +388,7 @@ function refreshPreview() {
         esc(r?.path || '') +
         '</p>' +
         (p.draft.kind === 'trace' && r
-            ? '<p class="aside">反対の位置からは <b>' +
+            ? '<p class="aside">逆の端から数えると <b>' +
               esc(space.matches.find((a) => a.mirror !== r.mirror)?.answer ?? '—') +
               '</b> と読めます。</p>'
             : '') +
@@ -418,7 +443,7 @@ function refreshPreview() {
 function rankingPanel() {
     if (!batch.ranking) return '';
     return (
-        '<div class="box controls"><h2>次に使うと有効な試験札</h2><p class="sub">返答を選ぶと、見本に追加して検証します。平均は各規則が同じ確率と仮定した残数です。</p>' +
+        '<div class="box controls"><h2>次に試すと規則を絞れる語</h2><p class="sub">返答を選ぶと、見本に追加して検証します。平均は各規則が同じ確率と仮定した残数です。</p>' +
         (batch.ranking
             .map(
                 (r, i) =>
@@ -445,7 +470,7 @@ function rankingPanel() {
                         .join('') +
                     '</div></div>',
             )
-            .join('') || '<p>これ以上候補を分ける札はありません。</p>') +
+            .join('') || '<p>これ以上候補を分ける語はありません。</p>') +
         '</div>'
     );
 }
@@ -471,6 +496,7 @@ function audit() {
         '<section class="box controls"><div class="spread"><h2>公開する手がかり</h2>' +
         badge() +
         '</div>' +
+        (p.draft.kind === 'trace' ? '<p class="field-example">「見本」は解く人に渡す短い例です。初期例では見本を外すと、左から読む「ほたる」と右から読む「こたつ」が両方残ります。</p>' : '') +
         '<p class="sub">チェックを外すと、その条件を知らない人が残す候補を計算します。変更は出題にも反映します。</p>' +
         pr.clues
             .map((c, i) => {
@@ -502,8 +528,8 @@ function audit() {
         (proof.unique ? '' : 'disabled') +
         '>余分な条件を順に外す</button><button id="minimum" ' +
         (proof.unique ? '' : 'disabled') +
-        '>最小枚数を探す</button></div>' +
-        '<p class="sub">順に外す方法は貪欲法です。最小枚数の探索では、選択中の条件で同じ答えを保てる最少の組を調べます。</p>' +
+        '>必要な手がかりの最少数を探す</button></div>' +
+        '<p class="sub">「順に外す」は一つずつ外して試します。「最少数」は選択中の手がかりの組み合わせを調べます。</p>' +
         '<button id="toReasoning">推論と難度・試遊　↓</button>' +
         '<button class="major" id="toPlay">公開面を確認する　→</button></section>' +
         '<section class="box controls"><div class="spread"><h2>解き直した結果</h2><span class="tag">' +
@@ -516,7 +542,7 @@ function audit() {
         (proof.stopped
             ? '探索を打ち切ったため、以下は一部です。'
             : '指定した読み方と公開資料の範囲で判定。') +
-        ' 経路数と答えの数を区別し、人の難易度は試遊で確かめます。</p>' +
+        ' 下の答えを押すとその読み方が表に出ます。</p>' +
         '<div class="paths">' +
         proof.matches
             .slice(0, 40)
@@ -567,9 +593,9 @@ function audit() {
     $('#reduce').onclick = safe(() => update(reduceClues(pr, p.active, space)));
     $('#minimum').onclick = safe(() => {
         const r = minimumClues(pr, p.active, space);
-        if (!r.exact) return flash('最小枚数は未確定です。現在の選択を維持しました。', true);
+        if (!r.exact) return flash('手がかりの最少数は未確定です。現在の選択を維持しました。', true);
         update(r.ids);
-        flash('選択した範囲で最小 ' + r.ids.length + ' 枚です。別の答えが残らないことを確認しました。');
+        flash('選択した範囲で最小 ' + r.ids.length + ' 件です。別の答えが残らないことを確認しました。');
     });
     $('#toPlay').onclick = () => go('play');
 }
@@ -580,7 +606,7 @@ function handout() {
         '<div class="page-title"><h1>出題</h1>' +
         badge() +
         '</div><div class="split"><section class="box controls" id="author">' +
-        '<h2>問題を仕上げる</h2>' +
+        '<h2>問題を仕上げる</h2><p class="sub">題名とヒントは空欄なら例の文を使います。第2問も任意です。「ほたる」から「た」を消すと、第2問の答えは「ほる」になります。</p>' +
         field('title', '題名', p.title) +
         field('intro', '導入文（任意）', p.intro, 2) +
         field('hints', '段階ヒント　1行に一つ', p.hints, 3) +
