@@ -1,3 +1,4 @@
+import { extraContracts, Rejected } from './primitives.js';
 import { Network, Limit, smallest } from './finite.js';
 import { evaluateNode, operations, ports, portNames } from './graph.js';
 import { lines, clean, InvalidInput } from './text.js';
@@ -5,11 +6,18 @@ import { must } from './search.js';
 
 // forward, backward support, information omitted, reversibility on the stated domain
 export const contracts = {
+    ...extraContracts,
     source: [
         '札を順に渡す',
         '候補の行番号または組番号と照合',
         '正規化前の表記、空行',
         '元番号を記録すれば識別可',
+    ],
+    eraseby: [
+        '第2入力の1行に含まれる単位を第1入力の各行からすべて消す',
+        '削除前後と各位置を同時に満たす素材と削除札を残す',
+        '消した単位と未使用の削除指定',
+        '元の語は保持。未使用の指定は特定できない',
     ],
     erase: [
         '指定単位をすべて除く',
@@ -164,7 +172,7 @@ function compile({ nodes, unit, query, clues }, limits) {
             },
             candidates,
         );
-        if (!net.values[id].length && failure)
+        if (!net.values[id].length && failure && !(failure instanceof Rejected))
             throw Error('工程' + (i + 1) + 'の候補がありません。' + failure.message);
     }
     return net;
@@ -222,8 +230,9 @@ export function designGraph({ nodes, unit, inverse }, minimize = false, limits =
     );
     const base = { kind: 'graph', nodes, unit, query };
     const target = goal.split(/\r?\n/).map((s) => (s === '∅' ? '' : clean(s)));
+    const observations = (inverse.observations ?? []).filter((c) => clues.includes(c.ref));
     const generation = solveGraph(
-        { ...base, clues: [{ ref: query, rows: target }] },
+        { ...base, clues: [...observations, { ref: query, rows: target }] },
         { cap: 250, ...limits },
     );
     const summary = (r) => ({

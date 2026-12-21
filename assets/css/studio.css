@@ -727,3 +727,56 @@
 #studio #design:empty {
     display:none;
 }
+
+#studio #palette {
+    display: grid;
+    grid-template-columns: auto minmax(180px, 1fr) auto;
+    gap: 20px;
+    align-items: center;
+    margin-bottom: 16px;
+    background: #e3f1eb;
+    border-color: #c2dbcf;
+}
+#studio .template-select { display: grid; gap: 5px; min-width: 0; }
+#studio #palette select { width: 100%; }
+#studio #palette button[hidden], #studio #addRules[hidden], #studio #observed:empty { display: none; }
+#studio #opNote { flex-basis: 100%; }
+#studio #releaseValues { font-size: .84rem; padding: 6px 10px; }
+#studio #observed .hstack { margin-bottom: 5px; }
+#studio #tryTemplate {
+    background: #fffefa;
+    color: var(--ink);
+    padding: 16px;
+    width: min(95vw, 590px);
+    max-height: 90vh;
+    border: 0;
+    border-radius: 15px;
+}
+#studio #tryTemplate::backdrop { background: #102e2dcc; }
+#studio #tryTemplate > form { text-align: right; }
+#studio #tryTemplate .game-sheet { padding: 0; }
+#studio .bar > div, #studio .bar select, #studio .node-fields, #studio .outputs { min-width: 0; max-width: 100%; }
+@media (max-width: 860px) {
+    #studio #palette { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    #studio #palette .eyebrow { display: none; }
+    #studio #palette button { padding: 8px; font-size: .88rem; }
+}
+#studio #flow { padding: 16px; margin-bottom: 14px; }
+#studio #flow p { margin: 4px 0 12px; }
+#studio #flowSteps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+    gap: 8px;
+}
+#studio #flowSteps button {
+    display: grid;
+    gap: 2px;
+    text-align: left;
+    font-size: .85rem;
+    border-color: #d5e4dd;
+}
+#studio #flowSteps button.chosen { background: #fff2c9; border-color: #e6ba59; }
+#studio #flowSteps :is(span,b) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#studio #flowSteps span { color: #0b6554; }
+#studio #flowSteps small { font-size: .72rem; }
+#studio .graph-node:focus-within { border-color: #117c67; }

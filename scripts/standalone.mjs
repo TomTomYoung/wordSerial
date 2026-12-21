@@ -104,3 +104,8 @@ if (process.argv.includes('--inverse')) {
     if (demo === html) throw Error('html element missing');
     await writeFile('dist/WordSerial-Inverse.html', demo);
 }
+if (process.argv.includes('--nodes')) {
+    const demo = html.replace('<html ', '<html data-example="nodes" ');
+    if (demo === html) throw Error('html element missing');
+    await writeFile('dist/WordSerial-Nodes.html', demo);
+}

@@ -14,7 +14,7 @@ const sourceSummary = (sources) =>
 const count = (r) => r.count + (r.stopped ? ' 以上' : '');
 const nodeName = (nodes, ref) => portLabel(ref) + '（' + operations[nodes[+ref.split('.')[0]].op][0] + '）';
 
-export function inversePanel({ p, $, go, safe, flash, save }) {
+export function inversePanel({ p, $, go, safe, flash, save, preview }) {
     const settings = p.inverse,
         box = $('#inverse'),
         nodes = p.nodes;
@@ -28,7 +28,7 @@ export function inversePanel({ p, $, go, safe, flash, save }) {
         '</select></label><label>作りたい答え（行ごとに指定、空の行は ∅）<textarea id="graphGoal" rows="1" maxlength="24000">' +
         esc(settings.goal) +
         '</textarea></label></div>' +
-        '<details id="evidence"><summary></summary><div class="inverse-grid"></div></details>' +
+        '<div id="observed"></div><details id="evidence"><summary></summary><div class="inverse-grid"></div></details>' +
         '<div class="hstack"><button class="major" id="invert">逆算して検証</button><button id="minGraph">最小枚数を探す</button></div>' +
         '<div id="design" aria-live="polite"></div>';
     const output = $('#design');
@@ -39,12 +39,26 @@ export function inversePanel({ p, $, go, safe, flash, save }) {
         $('#invert').textContent = '逆算して検証';
         $('#minGraph').disabled = false;
     }
-    function invalidate() {
+    function invalidate(reset = true) {
         stop();
         settings.index = 0;
         output.replaceChildren();
+        if (reset) preview();
     }
+    const observation = (ref) => settings.observations?.find((c) => c.ref === ref);
     function evidence() {
+        const fixed = settings.clues.filter(observation);
+        $('#observed').innerHTML = settings.observations?.length
+            ? '<div class="hstack"><b>元の手がかり</b>' +
+                fixed.map((ref) => '<span class="tag">' + esc(portLabel(ref) + ' ＝ ' +
+                    rowText(observation(ref).rows).slice(0, 60)) + '</span>').join('') +
+                '<button id="releaseValues">値の固定を解除</button></div>' +
+                '<small>チェックを外すとその条件を除外します。固定を解除すると、目標に合う素材から値を作り直します。</small>' : '';
+        if ($('#releaseValues')) $('#releaseValues').onclick = () => {
+            delete settings.observations;
+            invalidate();
+            evidence();
+        };
         const options = refs.filter((r) => r !== settings.query);
         $('#evidence summary').textContent = '公開する手がかり　' + settings.clues.length + ' 件を選択';
         $('#evidence .inverse-grid').innerHTML =
@@ -57,22 +71,22 @@ export function inversePanel({ p, $, go, safe, flash, save }) {
                         (settings.clues.includes(r) ? 'checked' : '') +
                         '>' +
                         esc(nodeName(nodes, r)) +
+                        (observation(r) ? ' ＝ ' + esc(rowText(observation(r).rows).slice(0, 60)) : '') +
                         '</label>',
                 )
                 .join('') || 'ほかの工程を追加してください。';
     }
     evidence();
     $('#goalPort').onchange = (e) => {
-        invalidate();
         settings.query = e.target.value;
+        invalidate();
         settings.clues = settings.clues.filter((r) => r !== settings.query);
         evidence();
     };
     $('#evidence').onchange = () => {
-        stop();
-        output.replaceChildren();
+        invalidate();
         settings.clues = [...box.querySelectorAll('#evidence input:checked')].map((el) => el.value);
-        $('#evidence summary').textContent = '公開する手がかり　' + settings.clues.length + ' 件を選択';
+        evidence();
     };
     $('#graphGoal').oninput = (e) => {
         invalidate();
@@ -86,12 +100,14 @@ export function inversePanel({ p, $, go, safe, flash, save }) {
     };
     function render({ generated: g, puzzle: q, proof: r, minimum, sources, selected }) {
         if (!g.count) {
+            preview();
             output.textContent = g.stopped
                 ? '探索を打ち切りました。' + g.reason
                 : 'この条件で答えを作れる素材がありません。';
             return;
         }
         settings.index = selected;
+        preview(sources);
         if (minimum?.exact) {
             settings.clues = q.clues.map((c) => c.ref);
             evidence();
@@ -145,11 +161,11 @@ export function inversePanel({ p, $, go, safe, flash, save }) {
             (r.stopped ? '<p>' + esc(r.reason) + '。表示は途中までです。</p>' : '') +
             (r.example ? '<p>別解の素材　' + esc(sourceSummary(r.example)) + '</p>' : '') +
             '<details><summary>候補の絞り込みと計算量</summary><p class="sub">作問時の分岐 ' +
-            g.stats.branches +
+            (g.stats.branches ?? '—') +
             ' 回 ・ 局所関係の評価 ' +
-            g.stats.built +
+            (g.stats.built ?? '—') +
             ' 回 ・ 解き直しの分岐 ' +
-            r.stats.branches +
+            (r.stats.branches ?? '—') +
             ' 回</p>' +
             '<div class="inverse-grid">' +
             nodes
@@ -160,7 +176,7 @@ export function inversePanel({ p, $, go, safe, flash, save }) {
                         '　' +
                         operations[n.op][0] +
                         '　' +
-                        g.stats.initial[i] +
+                        (g.stats.initial?.[i] ?? '—') +
                         ' → ' +
                         (g.stats.remaining?.[i] ?? '未確定') +
                         '<br><small>' +

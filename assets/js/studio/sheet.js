@@ -1,3 +1,4 @@
+import { exampleOf, mixed } from './composition.js';
 import { operations } from './graph.js';
 import { choices, portLabel, rowText, contracts } from './inverse.js';
 import { segments } from './models.js';
@@ -13,6 +14,8 @@ const ink = '#173938',
     orange = '#f9ca65',
     muted = '#456560';
 export function describe(p) {
+    const example = mixed[exampleOf(p)];
+    if (example) return [example.title, example.question, example.hints];
     switch (p.kind) {
         case 'graph':
             return [
@@ -97,6 +100,7 @@ export function describe(p) {
 }
 export function sheet(p, custom = {}, solution = null) {
     const [title, question] = describe(p);
+    const example = exampleOf(p);
     const w = 536,
         x = 22,
         width = w - x * 2;
@@ -207,6 +211,37 @@ export function sheet(p, custom = {}, solution = null) {
     y += 6;
     switch (p.kind) {
         case 'graph':
+            if (example === 'tide') {
+                tag('浜辺で拾った札　／　上から順に');
+                for (const row of ['あ※さひ', '※いるか', 'なぎ※さ']) {
+                    for (const [j, c] of [...row].entries()) {
+                        const left = 80 + j * 96;
+                        rect(left, y, 88, 54, c === '※' ? orange : pale);
+                        text(left + 44, y + 36, c, 24, ink, 650, 'middle');
+                    }
+                    y += 60;
+                }
+                y += 10;
+                tag('必ず見える2マス　／　残りの穴はどこ？');
+                for (let i = 0; i < 9; i++) {
+                    const visible = i === 1 || i === 5;
+                    const left = 172 + i % 3 * 66, top = y + Math.floor(i / 3) * 54;
+                    rect(left, top, 60, 48, visible ? teal : pale);
+                    text(left + 30, top + 32, visible ? '○' : '·', 22, visible ? '#fff' : muted, 650, 'middle');
+                }
+                y += 174;
+                break;
+            }
+            if (example === 'lantern') {
+                tag('駅札');
+                table(['駅', '初回', '2回目'], [['港', 'あ', 'か'], ['灯', 'た', '—'], ['森', 'り', '—']]);
+                tag('機械の見本');
+                para('たたみ　→　み', 23, teal, 700);
+                tag('機械の候補　／　使うのは一つだけ');
+                para('① 先頭の1字を消す　　②「た」をすべて消す');
+                para('③ 最初の「た」を消す　④ 逆順にする');
+                break;
+            }
             for (const [i, n] of p.nodes.entries()) {
                 tag('工程' + (i + 1) + '　' + operations[n.op][0]);
                 if (n.op === 'source') {
@@ -221,6 +256,7 @@ export function sheet(p, custom = {}, solution = null) {
                         refs.map(portLabel).join(' と ') +
                             '　→　' +
                             contracts[n.op][0] +
+                            (n.unit ? '　この工程は「' + n.unit + '」' : '') +
                             (n.value ? '　指定「' + n.value + '」' : ''),
                         15,
                     );
@@ -344,9 +380,12 @@ export function sheet(p, custom = {}, solution = null) {
             break;
         }
     }
-    if (p.clues.length) {
+    if (!example && p.clues.length) {
         tag('手がかり');
-        for (const c of p.clues) para('●  ' + c.label, 16, ink, 650);
+        for (const c of p.clues) {
+            const label = c.label ?? (portLabel(c.ref) + ' は「' + rowText(c.rows) + '」');
+            para('●  ' + label, 16, ink, 650);
+        }
     }
     if (solution) {
         tag('答え　／　読み方');

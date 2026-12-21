@@ -1,5 +1,5 @@
 import { catalog, defaults } from './catalog.js';
-import { operations, starter } from './graph.js';
+import { operations, starter, usesUnit } from './graph.js';
 import { validPort } from './inverse.js';
 import { must } from './search.js';
 import { isEntry } from './text.js';
@@ -70,6 +70,10 @@ export function restore(raw, stage = false) {
             'ノードの形式が正しくありません。',
         );
         const out = { op: n.op, value: n.value };
+        if (n.unit != null) {
+            must(usesUnit(n.op) && ['字', '拍'].includes(n.unit), '工程の数え方を確認してください。');
+            out.unit = n.unit;
+        }
         if (n.mode != null) {
             must(
                 n.op === 'source' && ['line', 'group', 'fixed'].includes(n.mode),
@@ -100,6 +104,15 @@ export function restore(raw, stage = false) {
             '逆算の条件を確認してください。',
         );
         p.inverse = { query, goal, clues: [...new Set(clues)], index };
+        if (raw.inverse.observations != null) {
+            const observed = raw.inverse.observations;
+            must(Array.isArray(observed) && observed.length <= 288 &&
+                observed.every((c) => validPort(p.nodes, c?.ref) && Array.isArray(c.rows) &&
+                    c.rows.length <= 50000 && c.rows.every((v) => str(v) && v.length <= 24000)) &&
+                new Set(observed.map((c) => c.ref)).size === observed.length,
+                '観測値を確認してください。');
+            p.inverse.observations = observed.map(({ ref, rows }) => ({ ref, rows }));
+        }
     } else if (!validPort(p.nodes, p.inverse.query)) {
         p.inverse = { query: '', goal: '', clues: [], index: 0 };
     }

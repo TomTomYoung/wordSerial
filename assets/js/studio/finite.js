@@ -10,6 +10,7 @@ export class Network {
         this.links = [];
         this.rules = [];
         this.built = 0;
+        this.projections = new Map();
     }
     variable(values) {
         this.links.push([]);
@@ -18,6 +19,29 @@ export class Network {
     constraint(ids, revise) {
         const k = this.rules.push(revise) - 1;
         for (const id of new Set(ids)) this.links[id].push(k);
+    }
+    // If two deterministic branches descend from the same variable, join
+    // their images by that occurrence instead of multiplying unrelated rows.
+    // The original constraints still witness each path, including duplicates.
+    correlated(a, b) {
+        const lineage = (id) => {
+            const chain = [];
+            while (this.projections.has(id)) {
+                const link = this.projections.get(id);
+                chain.push(link.image);
+                id = link.parent;
+            }
+            chain.reverse();
+            return { id, project: (k) => chain.reduce((v, map) => map[v], k) };
+        };
+        const left = lineage(a), right = lineage(b);
+        if (left.id !== right.id) return null;
+        const pairs = new Map();
+        for (let k = 0; k < this.values[left.id].length; k++) {
+            const i = left.project(k), j = right.project(k);
+            if (i !== undefined && j !== undefined) pairs.set(i + ',' + j, [i, j]);
+        }
+        return pairs.values();
     }
     // Compile a local relation once. null = impossible tuple. Reverse evaluation
     // projects surviving tuples back to ALL inputs, including shared ancestors.
@@ -43,6 +67,7 @@ export class Network {
             if (!keys.has(label)) keys.set(label, outputs.push(result) - 1);
             tuples.push([...row, keys.get(label)]);
         };
+        if (!candidates && ids.length === 2) candidates = this.correlated(...ids);
         if (candidates) {
             // The iterator supplies only tuples compatible with an indexed requirement.
             for (const indices of candidates) {
@@ -55,6 +80,12 @@ export class Network {
             build(0);
         }
         const out = this.variable(outputs);
+        const varying = ids.filter((id) => this.values[id].length > 1);
+        if (varying.length === 1) {
+            const parent = varying[0], slot = ids.indexOf(parent), image = [];
+            for (const t of tuples) image[t[slot]] = t.at(-1);
+            this.projections.set(out, { parent, image });
+        }
         ids.push(out);
         const indexes = ids.map((_, j) => {
             const map = new Map();

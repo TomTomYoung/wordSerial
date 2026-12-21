@@ -1,3 +1,4 @@
+import { expandPuzzle, asDesign, combine, mixed } from './composition.js';
 import { createSearchWorker } from './worker-client.js';
 import { REG } from '../domain/models/registry.js';
 import { units, lines, clean } from './text.js';
@@ -366,8 +367,10 @@ function refreshPreview() {
               '</b> と読めます。</p>'
             : '') +
         '<div class="spread"><button id="inspect">別解・手がかりを検査</button><button class="major" id="issue">問題を仕上げる　→</button></div>' +
-        (p.draft.kind === 'trace'
-            ? '<button class="low" id="toGraph">この候補をノード設計に展開</button>'
+        (r ? '<div class="hstack"><button id="expandGraph">この候補をノード設計に展開</button>' +
+            '<button id="appendGraph">今の設計に追加</button></div>' : '') +
+        (p.draft.kind === 'trace' && r
+            ? '<button class="low" id="toGraph">読み方を固定して5工程だけ追加</button>'
             : '') +
         '</div>' +
         rankingPanel();
@@ -375,6 +378,19 @@ function refreshPreview() {
     wireRanking();
     $('#inspect').onclick = () => go('check');
     $('#issue').onclick = () => go('play');
+    if ($('#expandGraph')) {
+        const expand = (append) => {
+            const next = asDesign(expandPuzzle(publicSheet()), r.answer);
+            if (!append && p.nodes.length && !confirm('現在のノード設計をこの候補で置き換えますか？ 作問の内容は残ります。')) return;
+            const offset = p.nodes.length;
+            Object.assign(p, append ? combine(p, next) : next);
+            go('graph');
+            if (append) flash('工程' + (offset + 1) + 'から追加しました。入力欄で前半の出力を選んで接続できます。');
+            else $('#invert').click();
+        };
+        $('#expandGraph').onclick = safe(() => expand(false));
+        $('#appendGraph').onclick = safe(() => expand(true));
+    }
     if ($('#toGraph'))
         $('#toGraph').onclick = () => {
             if (p.nodes.length > 43) {
@@ -780,13 +796,12 @@ export function openWorkshop(bag) {
         receive(p, bag);
         page = 'bank';
     }
-    const demo =
-        first &&
-        !bag &&
-        (document.documentElement.dataset.example === 'inverse' ||
-            new URLSearchParams(location.search).get('example') === 'inverse');
+    const example = document.documentElement.dataset.example || new URLSearchParams(location.search).get('example');
+    if (first && !bag && example === 'nodes') page = 'graph';
+    const demo = first && !bag && (example === 'inverse' || Object.hasOwn(mixed, example));
     if (demo) {
-        Object.assign(p, graphDemo());
+        const item = mixed[example];
+        Object.assign(p, item ? asDesign(item.puzzle(), item.goal) : graphDemo());
         p.draft.byNodes = true;
         page = 'graph';
     }
