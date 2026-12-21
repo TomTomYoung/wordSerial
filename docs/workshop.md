@@ -4,7 +4,7 @@
 
 ## 答えから作る
 
-[9形式の分解と接続](composition.md) ｜ [汎用ノードによる逆算と作例](inverse.md) ｜ [試験記録と従来方式の比較](inverse-tests.md)
+[推論と難度・試遊](reasoning.md) ｜ [9形式の分解と接続](composition.md) ｜ [汎用ノードによる逆算と作例](inverse.md) ｜ [試験記録と従来方式の比較](inverse-tests.md)
 
 「ノード設計」から作例「ほし」を開くか、直接 `index.html?example=inverse#studio` へ進みます。「作問」の9形式は初期状態で従来方式を使用します。「汎用ノードで作問・検証」を選ぶと同じ形式のまま切り替えられます。
 

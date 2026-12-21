@@ -1,3 +1,4 @@
+import { mountReasoning } from './reasoning-panel.js';
 import { expandPuzzle, asDesign, combine, mixed } from './composition.js';
 import { createSearchWorker } from './worker-client.js';
 import { REG } from '../domain/models/registry.js';
@@ -12,7 +13,7 @@ import { graphPanel, materials, receive, bagChoices } from './materials.js';
 
 const $ = (sel) => document.querySelector('#studio ' + sel);
 const host = $('#bench');
-let disposeGraph;
+let disposePanel;
 let p = fresh(),
     page = 'build',
     batch,
@@ -93,14 +94,14 @@ function clearText() {
     Object.assign(p, { title: '', intro: '', next: '', hints: '' });
 }
 function go(dest, scroll = true) {
-    disposeGraph?.();
-    disposeGraph = null;
+    disposePanel?.();
+    disposePanel = null;
     page = dest;
     flash('');
     for (const el of document.querySelectorAll('#studio-nav button'))
         el.setAttribute('aria-pressed', String(el.dataset.page === dest));
     const ctx = { p, host, $, go, flash, safe, feed, save };
-    if (dest === 'graph') disposeGraph = graphPanel(ctx);
+    if (dest === 'graph') disposePanel = graphPanel(ctx);
     else if (dest === 'bank') materials(ctx);
     else if (dest === 'build') editor();
     else if (!batch) {
@@ -461,6 +462,7 @@ function wireRanking() {
 }
 
 function audit() {
+    disposePanel?.();
     const pr = selected();
     host.innerHTML =
         '<div class="page-title"><h1>検証</h1>' +
@@ -502,6 +504,7 @@ function audit() {
         (proof.unique ? '' : 'disabled') +
         '>最小枚数を探す</button></div>' +
         '<p class="sub">順に外す方法は貪欲法です。最小枚数の探索では、選択中の条件で同じ答えを保てる最少の組を調べます。</p>' +
+        '<button id="toReasoning">推論と難度・試遊　↓</button>' +
         '<button class="major" id="toPlay">公開面を確認する　→</button></section>' +
         '<section class="box controls"><div class="spread"><h2>解き直した結果</h2><span class="tag">' +
         space.matches.length +
@@ -534,7 +537,12 @@ function audit() {
         (proof.matches.length > 40 ? '<small>先頭40件の経路を表示</small>' : '') +
         answerBoard() +
         '</section></div>' +
+        '<section class="box controls reasoning" id="reasoning"></section>' +
         rankingPanel();
+    disposePanel = mountReasoning($('#reasoning'), {
+        p, puzzle: publicSheet(), answer: proof.unique ? proof.answers[0] : null, save,
+    });
+    $('#toReasoning').onclick = () => $('#reasoning').scrollIntoView({ block: 'start' });
     wirePages();
     wireRanking();
     const update = (ids) => {
@@ -797,6 +805,7 @@ export function openWorkshop(bag) {
         page = 'bank';
     }
     const example = document.documentElement.dataset.example || new URLSearchParams(location.search).get('example');
+    if (first && !bag && example === 'reasoning') page = 'check';
     if (first && !bag && example === 'nodes') page = 'graph';
     const demo = first && !bag && (example === 'inverse' || Object.hasOwn(mixed, example));
     if (demo) {
