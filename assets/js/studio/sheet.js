@@ -410,7 +410,7 @@ export function sheet(p, custom = {}, solution = null) {
 }
 
 // Self-contained session for offline handouts. Contains answers for local grading.
-export function play(root, game, onWin) {
+export function play(root, game, onWin, record) {
     let stage = 0,
         level = 0,
         tries = 0,
@@ -451,10 +451,12 @@ export function play(root, game, onWin) {
         }
         const [turn, flip] = controls.querySelectorAll('button');
         turn.onclick = () => {
+            record?.('turn');
             holes = holes.map((i) => 4 * (i % 4) + 3 - Math.floor(i / 4));
             draw();
         };
         flip.onclick = () => {
+            record?.('flip');
             holes = holes.map((i) => i ^ 3);
             draw();
         };
@@ -462,6 +464,7 @@ export function play(root, game, onWin) {
     }
     const canon = (s) => s.normalize('NFKC').trim();
     help.onclick = () => {
+        record?.('hint', String(level + 1));
         q('.hint').textContent = game.hints[level++] || '';
         help.disabled = level >= game.hints.length;
     };
@@ -469,6 +472,7 @@ export function play(root, game, onWin) {
         e.preventDefault();
         tries++;
         if (!game.answers[stage].some((a) => canon(input.value) === canon(a))) {
+            record?.('miss');
             msg.textContent = 'もう一度、手がかりを確かめよう。';
             return;
         }
@@ -483,6 +487,7 @@ export function play(root, game, onWin) {
             return;
         }
         form.hidden = true;
+        record?.('correct');
         if (onWin) {
             const advance = document.createElement('button');
             advance.textContent = '次へ';

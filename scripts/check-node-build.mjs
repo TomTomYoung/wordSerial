@@ -9,8 +9,9 @@ import { mixed, asDesign, expandPuzzle } from '../assets/js/studio/composition.j
 import { solveGraph } from '../assets/js/studio/inverse.js';
 import { fresh, restore } from '../assets/js/studio/project.js';
 
-const html = await readFile('dist/WordSerial-Nodes.html', 'utf8');
-assert.ok(html.includes('<html data-example="nodes"'));
+const target = process.argv.includes('--reasoning') ? 'Reasoning' : 'Nodes';
+const html = await readFile('dist/WordSerial-' + target + '.html', 'utf8');
+assert.ok(html.includes('<html data-example="' + target.toLowerCase() + '"'));
 const bundle = html.split('<script type="module">')[1].split('</script>')[0];
 const syntax = spawnSync(process.execPath, ['--input-type=module', '--check'], { input: bundle });
 assert.equal(syntax.status, 0, syntax.stderr.toString());
@@ -20,6 +21,19 @@ const source = runInNewContext(literal[1]);
 let reply;
 const self = { postMessage: (value) => { reply = structuredClone(value); } };
 runInNewContext(source, { self });
+function checkModel(puzzle, expected) {
+    reply = null;
+    self.onmessage({ data: { reasoning: puzzle, options: {} } });
+    assert.ok(reply?.report, reply?.error);
+    const { proof, rating, model } = reply.report;
+    assert.equal(proof.status, expected.unique ? 'unique' : 'multiple');
+    if (rating) {
+        assert.equal(model.status, 'reached');
+        assert.equal(expected.unique, true);
+        assert.deepEqual(model.answer, expected.answers[0]);
+    }
+    if (puzzle.kind !== 'graph' && expected.unique) assert.ok(rating);
+}
 function check(puzzle, goal) {
     const graph = restore(JSON.parse(JSON.stringify({ ...fresh(), ...asDesign(puzzle, goal) })));
     reply = null;
@@ -30,10 +44,12 @@ function check(puzzle, goal) {
     assert.equal(proof.unique, reference.unique);
     assert.deepEqual(proof.answers.sort(), reference.answers.sort());
     assert.equal(solveGraph(published).unique, reference.unique);
+    checkModel(published, proof);
     assert.ok(!('goal' in published) && !('observations' in published));
 }
 for (const kind of Object.keys(catalog)) {
     const p = generate(defaults(kind)).items[0];
+    checkModel(p, solveGraph(expandPuzzle(p)));
     check(expandPuzzle(p), verify(p).answers[0]);
 }
 for (const item of Object.values(mixed)) check(item.puzzle(), item.goal);

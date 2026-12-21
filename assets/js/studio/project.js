@@ -1,3 +1,4 @@
+import { readTrial } from './trials.js';
 import { catalog, defaults } from './catalog.js';
 import { operations, starter, usesUnit } from './graph.js';
 import { validPort } from './inverse.js';
@@ -22,6 +23,7 @@ export function fresh() {
         wordlist: '',
         traces: [],
         sequence: [],
+        trials: [],
     };
 }
 
@@ -144,6 +146,11 @@ export function restore(raw, stage = false) {
     );
     p.active = raw.active && [...new Set(raw.active)];
     p.chosen = Number.isSafeInteger(raw.chosen) && raw.chosen >= 0 ? raw.chosen : 0;
+    if (!stage && raw.trials != null) {
+        must(Array.isArray(raw.trials) && raw.trials.length <= 100 &&
+            new Set(raw.trials.map((r) => r?.id)).size === raw.trials.length, '試遊記録の件数と重複を確認してください。');
+        p.trials = raw.trials.map((r) => readTrial(r));
+    }
     if (!stage && raw.sequence != null) {
         must(Array.isArray(raw.sequence) && raw.sequence.length <= 12, '小問は12件までです。');
         p.sequence = raw.sequence.map((s) => {

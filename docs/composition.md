@@ -1,6 +1,6 @@
 # 9形式を分解して新しい謎を作る
 
-[ノード設計を開く](../index.html?example=nodes#studio) ｜ [逆算と検証](inverse.md) ｜ [工房の手順](workshop.md)
+[推論と難度・試遊](reasoning.md) ｜ [ノード設計を開く](../index.html?example=nodes#studio) ｜ [逆算と検証](inverse.md) ｜ [工房の手順](workshop.md)
 
 「ノード設計」の「分解して使う」には、9形式の基本形と、複数の仕掛けを組み合わせた2問があります。作例を自分で解いてみる場合は、設計を開く前に「試しに解く」を押してください。
 

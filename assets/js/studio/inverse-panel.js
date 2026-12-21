@@ -1,3 +1,4 @@
+import { mountReasoning } from './reasoning-panel.js';
 import { createSearchWorker } from './worker-client.js';
 import { operations, ports, portNames, runGraph } from './graph.js';
 import { graphDemo, portLabel, rowText } from './inverse.js';
@@ -19,7 +20,7 @@ export function inversePanel({ p, $, go, safe, flash, save, preview }) {
         box = $('#inverse'),
         nodes = p.nodes;
     const refs = nodes.flatMap((n, i) => portNames(n.op).map((k) => i + '.' + k));
-    let thread;
+    let thread, disposeAssessment;
     box.innerHTML =
         '<div class="spread"><h2>答えから素材を探す</h2><button id="graphDemo">作例「ほし」を開く</button></div>' +
         '<p class="sub">下の素材ノードで候補の選び方を指定し、答えと、ヒントに使える出力を選びます。逆算後は答えを伏せて検証します。</p>' +
@@ -34,6 +35,8 @@ export function inversePanel({ p, $, go, safe, flash, save, preview }) {
     const output = $('#design');
     $('#goalPort').value = settings.query;
     function stop() {
+        disposeAssessment?.();
+        disposeAssessment = null;
         thread?.terminate();
         thread = null;
         $('#invert').textContent = '逆算して検証';
@@ -196,7 +199,11 @@ export function inversePanel({ p, $, go, safe, flash, save, preview }) {
             (short
                 ? '採点版は空でない一行の答え（512文字以内）が一意のときに作れます。'
                 : '大きな設計は問題 JSON で保存できます。') +
-            '計算上の一意性は、語の自然さや人が解ける難しさを保証しません。</p><div id="materialPreview"></div></div>';
+            '計算上の一意性は、語の自然さや人が解ける難しさを保証しません。</p><div id="materialPreview"></div></div>' +
+            '<section class="controls reasoning" id="reasoning"></section>';
+        disposeAssessment = mountReasoning($('#reasoning'), {
+            p, puzzle: q, answer: playable ? r.answers[0][0] : null, save,
+        });
         $('#witness').onchange = (e) => {
             settings.index = Number(e.target.value);
             run(false);
@@ -252,6 +259,7 @@ export function inversePanel({ p, $, go, safe, flash, save, preview }) {
         must(settings.query, '答えにする出力を選んでください。');
         must(settings.goal.trim(), '作りたい答えを入力してください。');
         flash('');
+        stop();
         thread = createSearchWorker();
         const current = thread;
         output.textContent = '候補を照合しています…';

@@ -780,3 +780,63 @@
 #studio #flowSteps span { color: #0b6554; }
 #studio #flowSteps small { font-size: .72rem; }
 #studio .graph-node:focus-within { border-color: #117c67; }
+
+/* Author's replay, kept separate from the handout and its answer key. */
+#studio .reasoning { margin-block: 18px; scroll-margin-top: 16px; }
+#studio .reasoning :is(.replay,.trials,.trial-results,.deduction,.session,.burden,.obstacle) {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    gap: 12px;
+    line-height: 1.65;
+    min-width: 0;
+}
+#studio .reasoning :is(.trials,.techniques):empty { display: none; }
+#studio .reasoning .trials { border-top: 1px solid var(--rule); padding-top: 20px; }
+#studio .reasoning :is(p, h3) { margin: 0; }
+#studio .reasoning h3 { font-size: 1rem; }
+#studio .reasoning summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+#studio .reasoning details[open] summary { margin-bottom: 10px; }
+#studio .reasoning :is(.burden,.obstacle,.deduction) {
+    padding: 16px;
+    border-radius: 12px;
+    background: #eff7f3;
+}
+#studio .reasoning .obstacle { background: #fff5df; }
+#studio .reasoning .axes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(min(180px,100%),1fr));
+    gap: 8px;
+}
+#studio .reasoning .axes > div {
+    display: grid;
+    align-content: start;
+    background: white;
+    border: 1px solid var(--rule);
+    border-radius: 9px;
+    padding: 12px;
+}
+#studio .reasoning meter { width: 100%; }
+#studio .reasoning .deduction {
+    gap: 6px;
+    background: #f8faf9;
+    border-inline-start: 4px solid #70ab9e;
+}
+#studio .reasoning .deduction.focus { border-color: #e4ae39; }
+#studio .reasoning .change { color: #096653; }
+#studio .reasoning li { padding-block: 3px; white-space: pre-line; }
+#studio .reasoning ol { padding-inline-start: 24px; max-height: 20rem; overflow: auto; }
+#studio .reasoning li small, #studio .reasoning .trials label { display: block; }
+#studio .reasoning .trials :is(select,textarea) { width: 100%; }
+#studio .reasoning dialog {
+    margin: auto;
+    width: min(680px,95vw);
+    max-height: 94dvh;
+    padding: clamp(12px,3vw,24px);
+    border: 0;
+    border-radius: 16px;
+    color: var(--ink);
+}
+#studio .reasoning dialog::backdrop { background: #0b2627; }
+#studio .reasoning .dismiss { display: block; margin: 0 0 10px auto; }
+#studio .reasoning .session :is(label,button,textarea,p) { margin-block: 7px; }
+#studio .reasoning .session .quit { color: #93412d; margin-left: 8px; }

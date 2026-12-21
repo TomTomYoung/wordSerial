@@ -109,3 +109,8 @@ if (process.argv.includes('--nodes')) {
     if (demo === html) throw Error('html element missing');
     await writeFile('dist/WordSerial-Nodes.html', demo);
 }
+if (process.argv.includes('--reasoning')) {
+    const demo = html.replace('<html ', '<html data-example="reasoning" ');
+    if (demo === html) throw Error('html element missing');
+    await writeFile('dist/WordSerial-Reasoning.html', demo);
+}
