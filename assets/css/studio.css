@@ -394,10 +394,6 @@
     max-width: 576px;
     margin: auto;
 }
-#studio .empty-preview {
-    padding-block: 70px;
-    text-align: center;
-}
 #studio .toggle {
     display: flex;
     align-items: baseline;
@@ -673,6 +669,172 @@
         max-width: 100%;
         width: 100%;
         height: auto;
+    }
+}
+
+#studio #workGuide.build-intro {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    background: none;
+    border: 0;
+    padding: 0;
+}
+#studio .build-intro h1 {
+    color: var(--ink);
+}
+#studio .build-intro p {
+    margin: 0;
+}
+#studio .build-intro details {
+    margin: 0 0 0 auto;
+}
+#studio .build-intro details[open] {
+    flex-basis: 100%;
+    padding: 12px;
+    background: white;
+}
+#studio .build-intro details p {
+    margin-top: 8px;
+}
+#studio .build-intro summary,
+#studio .format-example summary {
+    color: var(--accent);
+}
+#studio .build-grid {
+    gap: 16px;
+}
+#studio .format-panel,
+#studio #candidatePanel {
+    display: grid;
+    align-self: stretch;
+    align-content: start;
+    gap: 10px;
+    padding-block: 16px;
+}
+#studio .panel-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+#studio .panel-label small {
+    padding-right: 10px;
+    border-right: 1px solid #a6bdb5;
+    line-height: 1.25;
+}
+#studio .panel-label label {
+    color: var(--ink);
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+#studio .format-example .field-example {
+    margin-top: 8px;
+}
+#studio .candidate-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 20px;
+    background: #133f3d;
+    border-radius: 12px;
+    color: white;
+    padding: 12px 16px;
+}
+#studio #candidateStatus {
+    flex: 1 1 200px;
+}
+#studio .candidate-row .answer-bar {
+    padding: 0;
+    justify-content: start;
+    gap: 6px 16px;
+}
+#studio #inspect {
+    color: #35270f;
+    background: #ffcf6c;
+    border-color: transparent;
+    font-weight: 700;
+    min-height: 44px;
+}
+#studio #inspect:enabled:hover {
+    background: #ffe09e;
+}
+#studio #candidateHelp {
+    gap: 2px 12px;
+    color: var(--muted);
+    font-size: .88rem;
+}
+#studio button.jump {
+    border: 0;
+    padding: 3px 0;
+    background: transparent;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    min-height: 30px;
+    color: var(--accent);
+    font-size: .88rem;
+}
+#studio .guide-links button.jump {
+    margin-right: 14px;
+}
+#studio button.jump:hover {
+    text-decoration-thickness: 2px;
+}
+#studio .search-tools {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: white;
+    padding: 8px 0;
+    margin-top: -8px;
+    border-bottom: 1px solid var(--rule);
+}
+#studio #conditions :is(select, input, textarea, button, summary) {
+    scroll-margin-top: 68px;
+}
+#studio #results:empty {
+    display: none;
+}
+#studio #candidatePanel {
+    scroll-margin: 12px;
+}
+@media (max-width: 920px) {
+    #studio #inspect {
+        flex-grow: 1;
+    }
+}
+@media (max-width: 800px) {
+    #studio .build-grid {
+        gap: 12px;
+    }
+    #studio #workGuide.build-intro {
+        margin-bottom: 12px;
+    }
+    #studio .build-intro > p {
+        order: 1;
+        flex-basis: 100%;
+    }
+    #studio .format-panel,
+    #studio #candidatePanel {
+        gap: 7px;
+        padding-block: 12px;
+    }
+}
+@media (max-width: 520px) {
+    #studio .build-grid {
+        gap: 10px;
+    }
+    #studio .candidate-row {
+        padding: 10px 12px;
+    }
+    #studio .candidate-row .answer-bar {
+        justify-content: space-between;
+    }
+    #studio #candidatePanel > .spread {
+        gap: 6px;
+    }
+    #studio #candidateNav .pager input {
+        width: 48px;
     }
 }
 

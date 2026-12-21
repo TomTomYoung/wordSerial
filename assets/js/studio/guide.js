@@ -1,20 +1,17 @@
-// Each link targets a live control in the current panel, even after the panel is rebuilt.
+// 作問では実際の操作と結果を並べる。他画面の長いフォームには移動先の種類を付ける。
 const pages = {
-    build: ['まずは、入力済みの例で1問作れます',
-        '自分の単語や辞書の準備は不要です。「仕掛けを選ぶ」で形式を決めます。「作問候補」に結果が出たら「別解・手がかりを検査」へ。入力を変えたら「候補を探す」を押します。',
-        [['kind','仕掛けを選ぶ'],['search','候補を探す'],['results','作問候補']]],
     bank: ['自分の語を使うときの置き場です',
-        '作問の例文はここには入りません。「直接入力」に語を入れて「入力した語で置き換える」を押すか、ファイルやリストを選びます。件数が出たら使い道を選びます。',
-        [['bankSource','開いているリスト'],['words','直接入力'],['recordCount','取り込んだ件数'],['toSearch','作問に使う']]],
+        '作問の例文はここには入りません。「直接入力」欄に語を入れて「入力した語で置き換える」ボタンを押すか、ファイルやリストを選びます。件数が出たら使い道を選びます。',
+        [['bankSource','リストの選択欄'],['words','直接入力欄'],['toSearch','作問に送るボタン'],['recordCount','件数の表示欄']]],
     graph: ['工程を組み替えて、新しい仕掛けを作れます',
-        'ノードは「文字を消す」などの作業1つです。「接続と出力」の番号を押すとその工程に移れます。「逆算して検証」は指定した答えを作れる語を探し、答えを隠して解き直します。結果と配布ボタンもこの画面に出ます。',
-        [['autoPairs','2文字の問題を自動で作る'],['seriesCheck','連作を検査する'],['template','作例を選ぶ'],['flow','接続と出力'],['graphGoal','作りたい答え'],['invert','逆算して検証']]],
+        'ノードは「文字を消す」などの作業1つです。「逆算して検証」ボタンで指定した答えを作れる語を探し、答えを隠して解き直します。「接続と出力」パネルで番号を押すと、その工程に移れます。',
+        [['autoPairs','2文字の作問パネル'],['seriesCheck','連作の検査パネル'],['template','作例の選択欄'],['graphGoal','答えの入力欄'],['invert','逆算して検証ボタン'],['flow','接続と出力パネル']]],
     check: ['手がかりを外して、別の答えが出るか試します',
-        '「解き直した結果」の経路は選び方や読み方です。経路が複数でも答えが同じなら唯一解です。別の答えが出たら「全部使う」で戻し、まだ残る場合は作問で素材を変えます。探索を打ち切った場合は判定を保留します。',
-        [['all','全部使う'],['reasoning','推論と難度・試遊'],['toPlay','公開面を確認する']]],
+        '「解き直した結果」パネルの経路は選び方や読み方です。経路が複数でも答えが同じなら唯一解です。別の答えが出たら「全部使う」ボタンで戻し、まだ残る場合は作問画面で素材を変えます。探索を打ち切った場合は判定を保留します。',
+        [['all','全部使うボタン'],['toPlay','公開面を確認するボタン'],['reasoning','推論と難度・試遊パネル']]],
     play: ['解く人に見せる内容を確認します',
-        '「試しに解く」で解答欄を開き、「解説を見る」で読み方を確認します。採点つきで渡すなら「遊べる HTML」、問題だけなら「問題 SVG」を使います。答えが絞れないときは「検証へ」で条件を戻します。',
-        [['test','試しに解く'],['paper','公開面'],['htmlOut','遊べる HTML'],['pin','小問を追加']]],
+        '「試しに解く」ボタンで解答欄を開き、「解説を見る」ボタンで読み方を確認します。配布用のボタンは採点つきなら「遊べる HTML」、問題だけなら「問題 SVG」を選びます。答えが絞れないときは「検証へ」ボタンで条件を戻します。',
+        [['test','試しに解くボタン'],['htmlOut','遊べる HTML ボタン'],['pin','小問を追加ボタン'],['paper','公開面パネル']]],
 };
 export const examples = {
     trace: '例の1行目は「たまご」。先頭の「た」を消すと「まご」が残ります。消したのは1番目なので、「読む語の候補」から1番目が「ほ」の「ほうこ」を選びます。2行目では2番目、3行目では3番目を拾い、「ほたる」になります。',
@@ -29,17 +26,22 @@ export const examples = {
 };
 export function showGuide({ $, go }, page, available) {
     const root = $('#workGuide');
+    const build = page === 'build';
+    root.classList.toggle('build-intro', build);
     const [heading, body, links] = !available && ['check','play'].includes(page)
-        ? ['まず「作問」で問題を選びます','「ノード設計」で作った問題の検証・配布は「ノード設計」の中で行えます。',[['start','作問へ']]]
-        : pages[page];
-    root.innerHTML = '<strong>' + heading + '</strong><p>' + body + '</p>' +
-        '<div class="guide-links"><small>場所を表示</small>' +
-        links.map(([id,title]) => '<button data-locate="' + id + '">' + title + '</button>').join('') +
-        '</div><details><summary>画面の使い分けと保存方法</summary>' +
+        ? ['まず作問画面で問題を選びます','ノード設計で作った問題は、ノード設計画面で検証・配布できます。',[]]
+        : pages[page] ?? [];
+    root.innerHTML = (build
+        ? '<h1>作問</h1><p>9種類の作例つき。単語の登録は不要です。</p>'
+        : '<strong>' + heading + '</strong><p>' + body + '</p>' +
+          (links.length ? '<div class="guide-links">' +
+              links.map(([id,title]) => '<button class="jump" data-locate="' + id + '">' + title + 'へ移動 ↓</button>').join('') +
+              '</div>' : '')) +
+        '<details><summary>画面の使い分けと保存方法</summary>' +
         '<p><b>作問の「対応モデル」</b>　Lv.は使っている仕掛けの分類番号です。問題の難しさは「検証」の「推論と難度」で見られます。</p>' +
         '<p><b>作問 → 検証 → 出題</b>　9種類の例から1問を選びます。検証と出題は今の作問候補につながっています。</p>' +
         '<p><b>単語加工 → 素材庫</b>　自分で用意する場合は「単語加工」でリスト名を開いて「工房に送る」。素材庫から「作問の『読む語の候補』に入れる」で使えます。</p>' +
-        '<p><b>ノード設計</b>　「作問候補」の「この候補をノード設計に展開」で工程をコピーできます。その後は別々に編集します。</p>' +
+        '<p><b>ノード設計</b>　作問画面の解き方にある「この候補をノード設計に展開」ボタンで工程をコピーできます。その後は別々に編集します。</p>' +
         '<p><b>保存・開く</b>　「この端末に保存」は同じブラウザーの1枠です。「プロジェクトを書き出す」で今の形式の条件、素材庫、ノード設計、反映した連作の表、出題設定、試遊記録をファイルに残せます。単語加工のリストは「単語加工」の「保存」で別に保存してください。</p>' +
         '<div class="guide-links"><a href="#controls">単語加工を開く</a>' +
         [['bank','素材庫'],['build','作問'],['graph','ノード設計']].filter(([k])=>k!==page)
@@ -54,7 +56,7 @@ export function pointTo(el) {
     for (let a = el; a; a = a.parentElement) if (a.tagName === 'DETAILS') a.open = true;
     if (el.tabIndex < 0) el.tabIndex = -1;
     el.focus({preventScroll:true});
-    el.scrollIntoView({block:'center'});
+    el.scrollIntoView({block: el.offsetHeight > innerHeight / 2 ? 'start' : 'center'});
     el.classList.add('located');
     setTimeout(() => el.classList.remove('located'), 3200);
 }
