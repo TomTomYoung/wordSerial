@@ -1,3 +1,4 @@
+import { primitives, extraOperations, extraPorts } from './primitives.js';
 import { Limit } from './finite.js';
 import { units, clean, erase, pick, InvalidInput } from './text.js';
 import { integer, must } from './search.js';
@@ -6,6 +7,7 @@ import { integer, must } from './search.js';
 export const operations = {
     source: ['素材', 0, '一行に一語（同じ語も保持）'],
     erase: ['文字を消す', 1, '消す文字'],
+    eraseby: ['指定札の文字を消す', 2],
     read: ['位置を読む', 2, '左 または 右（第2入力は位置列）'],
     take: ['順番を指定', 1, '例　3,1,2'],
     reverse: ['逆順', 1],
@@ -19,8 +21,12 @@ export const operations = {
     measure: ['長さを数える', 1],
     shift: ['順序表で一つ進める', 1, '例　あいうえお'],
     grid: ['盤面を右へ90°回転', 1],
+    ...extraOperations,
 };
-export const ports = {
+export const usesUnit = (op) => [
+    'erase', 'eraseby', 'take', 'read', 'reverse', 'rotate', 'split', 'shift', 'measure', 'grid', 'transpose', 'cycle',
+].includes(op);
+const erasePorts = {
     out: '結果',
     removed: '消えた文字',
     gone: '消えた位置',
@@ -28,6 +34,7 @@ export const ports = {
     count: '削除数',
     original: '元の語',
 };
+export const ports = { ...erasePorts, ...extraPorts };
 export const starter = () => [
     { op: 'source', value: 'たまご\nはたけ\nあした' },
     { op: 'erase', a: '0.out', value: 'た' },
@@ -36,7 +43,8 @@ export const starter = () => [
     { op: 'join', a: '3.out', value: '' },
     { op: 'erase', a: '4.out', value: 'た' },
 ];
-export const portNames = (op) => (op === 'erase' ? Object.keys(ports) : ['out']);
+export const portNames = (op) =>
+    ['erase', 'eraseby'].includes(op) ? Object.keys(erasePorts) : ['out', ...Object.keys(primitives[op]?.outputs ?? {})];
 export function runGraph(nodes, unit = '字') {
     const results = [];
     let size = 0;
@@ -53,7 +61,7 @@ export function runGraph(nodes, unit = '字') {
             const a = arity ? resolve(node.a) : [],
                 b = arity === 2 ? resolve(node.b) : [];
             const result = evaluateNode(node, a, b, unit);
-            size += result.out.reduce((n, v) => n + v.length, 0);
+            for (const rows of Object.values(result)) size += rows.reduce((n, v) => n + v.length, 0);
             if (size > 1500000) throw new Limit('素材を絞ってください。設計は全体150万文字までです。');
             results.push(result);
         } catch (error) {
@@ -66,6 +74,7 @@ export function runGraph(nodes, unit = '字') {
 // Single forward definition shared by the editor and inverse relations.
 export function evaluateNode(node, a = [], b = [], unit = '字') {
     const { op, value: param = '' } = node;
+    unit = node.unit ?? unit;
     const parts = (s) => units(s, unit);
     const max = 50000;
     if (['read', 'zip', 'keep'].includes(op) && a.length !== b.length)
@@ -75,12 +84,21 @@ export function evaluateNode(node, a = [], b = [], unit = '字') {
         throw new Limit('位置指定と行数を絞ってください。');
     let out = [],
         result = {};
+    if (Object.hasOwn(primitives, op)) {
+        const record = primitives[op].run(a, b, param, unit);
+        if (Object.values(record).some((rows) => rows.length > max)) throw new Limit('各出力は5万行までです。');
+        return record;
+    }
     switch (op) {
         case 'source':
             out = param.split(/\r?\n/).map(clean).filter(Boolean);
             break;
+        case 'eraseby':
         case 'erase': {
-            const rows = a.map((s, i) => erase(s, param, unit, i + 1));
+            if (op === 'eraseby' && b.length !== 1) throw new InvalidInput('消す文字を1行で渡してください。');
+            const keys = op === 'eraseby' ? b[0] : param;
+            if (keys.length * a.length > 3000000) throw new Limit('消す文字と行数を絞ってください。');
+            const rows = a.map((s, i) => erase(s, keys, unit, i + 1));
             result = {
                 original: a,
                 kept: rows.map((t) => t.kept.join(',')),

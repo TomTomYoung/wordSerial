@@ -1,10 +1,12 @@
+import { palette, wirePalette, operationMenu } from './palette.js';
+import { primitives } from './primitives.js';
 import { REG } from '../domain/models/registry.js';
 import { Bag } from '../domain/models/bag.js';
 import { commit } from '../ui/components/bag-list.js';
 import { parseBagData } from '../infra/file-loader.js';
 import { lines, clean } from './text.js';
 import { esc } from './sheet.js';
-import { runGraph, operations, ports, starter, portNames, removeNode } from './graph.js';
+import { runGraph, operations, ports, starter, portNames, removeNode, usesUnit } from './graph.js';
 import { contracts, choices } from './inverse.js';
 import { inversePanel } from './inverse-panel.js';
 import { must } from './search.js';
@@ -171,19 +173,30 @@ export function graphPanel(ctx) {
     const { p, host, $, go, safe, feed } = ctx;
     const nodes = p.nodes;
     host.innerHTML =
-        '<div class="page-title"><h1>ノード設計</h1><span>下の順方向プレビューは各素材の先頭候補を使います。</span></div>' +
+        '<div class="page-title"><h1>ノード設計</h1><span>' + nodes.length + ' / 48 工程　' +
+        Object.keys(operations).length + ' 種類の操作</span></div>' +
+        palette +
         '<section class="box controls" id="inverse"></section>' +
         '<div class="box spread bar"><div class="hstack"><select aria-label="追加する操作" id="newOp">' +
-        Object.entries(operations)
-            .map(([key, [label]]) => '<option value="' + key + '">' + esc(label) + '</option>')
-            .join('') +
+        operationMenu +
         '</select>' +
         btn('insertNode', '＋ 追加', 'major') +
+        '<button id="addRules" hidden>規則10種を素材に追加</button>' +
         '</div><div class="hstack"><select id="unitGraph" aria-label="単位"><option>字</option><option>拍</option></select>' +
         btn('resetGraph', '作例に戻す') +
-        '</div></div>' +
-        '<div class="canvas"></div>';
-    const inverse = inversePanel(ctx);
+        '</div><small id="opNote"></small></div>' +
+        '<div id="flow" class="box"><div class="spread"><h2>接続と出力</h2><small id="previewMode"></small></div>' +
+        '<p class="sub">番号を押すと、その工程を編集できます。接続元の番号は操作名の下に表示します。</p>' +
+        '<div id="flowSteps"></div></div><div class="canvas"></div>';
+    wirePalette(ctx);
+    const inverse = inversePanel({ ...ctx, preview: (sources) => update(false, sources) });
+    $('#flowSteps').onclick = (e) => {
+        const button = e.target.closest('[data-jump]');
+        if (!button) return;
+        const card = $('[data-idx="' + button.dataset.jump + '"]');
+        card.scrollIntoView({ block: 'center' });
+        card.querySelector('select,textarea')?.focus({ preventScroll: true });
+    };
     $('#unitGraph').value = p.unit;
     const options = (i, value) =>
         '<option value="">接続元を選択</option>' +
@@ -227,8 +240,8 @@ export function graphPanel(ctx) {
                         .slice(0, count)
                         .map(
                             (k, j) =>
-                                '<label>入力 ' +
-                                (j + 1) +
+                                '<label>' +
+                                (primitives[n.op]?.inputs[j] || '入力 ' + (j + 1)) +
                                 '<select data-field="' +
                                 k +
                                 '">' +
@@ -236,6 +249,10 @@ export function graphPanel(ctx) {
                                 '</select></label>',
                         )
                         .join('') +
+                    (usesUnit(n.op)
+                        ? '<label>この工程の数え方<select data-field="unit"><option value="">全体に従う</option>' +
+                          ['字', '拍'].map((v) => '<option' + (v === n.unit ? ' selected' : '') + '>' + v + '</option>').join('') +
+                          '</select></label>' : '') +
                     (n.op === 'source'
                         ? '<label>逆算時の選び方<select data-field="mode">' +
                           [
@@ -262,7 +279,7 @@ export function graphPanel(ctx) {
                           '<textarea data-field="value" maxlength="' +
                           (n.op === 'source' ? 500000 : 24000) +
                           '" rows="' +
-                          (['source', 'map'].includes(n.op) ? 3 : 1) +
+                          (['source', 'map', 'step', 'state'].includes(n.op) ? 3 : Math.min(5, n.value.split('\n').length)) +
                           '">' +
                           esc(n.value) +
                           '</textarea></label>'
@@ -279,12 +296,26 @@ export function graphPanel(ctx) {
             })
             .join('') || '<p>「素材」を追加してください。</p>';
     let results;
-    function update(changed = true) {
-        if (changed) inverse.invalidate();
-        const preview = nodes.map((n) =>
-            n.mode && n.mode !== 'fixed' ? { ...n, value: choices(n)[0]?.join('\n') || '' } : n,
-        );
+    function update(changed = true, selected = null) {
+        if (changed) inverse.invalidate(false);
+        $('#previewMode').textContent = selected ? '逆算で選んだ素材案を表示中' : '各素材の先頭候補でプレビュー';
+        const preview = nodes.map((n, i) => {
+            if (!n.mode || n.mode === 'fixed') return n;
+            const rows = selected?.find((s) => s.i === i)?.rows ?? choices(n)[0];
+            return { ...n, value: rows?.join('\n') || '' };
+        });
         results = runGraph(preview, p.unit);
+        $('#flowSteps').innerHTML = nodes.map((n, i) => {
+            const refs = [n.a, n.b].filter(Boolean).map((ref) => +ref.split('.')[0] + 1);
+            const [goal, port] = p.inverse.query.split('.');
+            const answer = goal === String(i);
+            const rows = results[i][answer ? port : 'out'];
+            const detail = rows ? rows.slice(0, 4).map((s) => s || '∅').join('・') || '行なし' : '条件外';
+            const caption = answer ? '答え・' + ports[port] : refs.length ? '入力 ' + refs.join('・') : '素材';
+            return '<button data-jump="' + i + '" class="' + (answer ? 'chosen' : '') +
+                '"><b>' + (i + 1) + '　' + operations[n.op][0] + '</b><small>' + caption +
+                '</small><span>' + esc(detail.slice(0, 40)) + '</span></button>';
+        }).join('');
         host.querySelectorAll('.outputs').forEach((box, i) => {
             const r = results[i];
             box.innerHTML = r.error
@@ -306,7 +337,8 @@ export function graphPanel(ctx) {
                               port +
                               '">加工へ</button><button data-to="pool" data-port="' +
                               port +
-                              '">右札へ</button></div></div>',
+                              '">右札へ</button><button data-to="answer" data-port="' +
+                              port + '">答えにする</button></div></div>',
                       )
                       .join('');
         });
@@ -319,7 +351,7 @@ export function graphPanel(ctx) {
     $('#insertNode').onclick = safe(() => {
         const op = $('#newOp').value;
         must(nodes.length < 48, 'ノードは48個までです。');
-        const n = { op, value: '' };
+        const n = { op, value: primitives[op]?.initial ?? '' };
         if (nodes.length && operations[op][1]) n.a = nodes.length - 1 + '.out';
         nodes.push(n);
         go('graph', false);
@@ -336,7 +368,9 @@ export function graphPanel(ctx) {
     $('.canvas').oninput = (e) => {
         const el = e.target;
         if (!el.dataset.field) return;
-        nodes[+el.closest('article').dataset.idx][el.dataset.field] = el.value;
+        const node = nodes[+el.closest('article').dataset.idx];
+        if (el.dataset.field === 'unit' && !el.value) delete node.unit;
+        else node[el.dataset.field] = el.value;
         update();
     };
     $('.canvas').onclick = safe((e) => {
@@ -355,8 +389,20 @@ export function graphPanel(ctx) {
                 clues: p.inverse.clues.map(move).filter(Boolean),
                 index: 0,
             };
+            if (p.inverse.observations) {
+                p.inverse.observations = p.inverse.observations
+                    .map((c) => ({ ...c, ref: move(c.ref) }))
+                    .filter((c) => c.ref);
+            }
             p.nodes = removeNode(nodes, i);
             go('graph', false);
+            return;
+        }
+        if (el.dataset.to === 'answer') {
+            $('#goalPort').value = i + '.' + el.dataset.port;
+            $('#goalPort').dispatchEvent(new Event('change'));
+            $('#graphGoal').focus();
+            $('#graphGoal').select();
             return;
         }
         const data = results[i][el.dataset.port];

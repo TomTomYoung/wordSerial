@@ -1,0 +1,40 @@
+// Verify the actual embedded worker, without loading a browser or a network.
+import { readFile } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
+import { spawnSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { catalog, defaults } from '../assets/js/studio/catalog.js';
+import { generate, verify } from '../assets/js/studio/engine.js';
+import { mixed, asDesign, expandPuzzle } from '../assets/js/studio/composition.js';
+import { solveGraph } from '../assets/js/studio/inverse.js';
+import { fresh, restore } from '../assets/js/studio/project.js';
+
+const html = await readFile('dist/WordSerial-Nodes.html', 'utf8');
+assert.ok(html.includes('<html data-example="nodes"'));
+const bundle = html.split('<script type="module">')[1].split('</script>')[0];
+const syntax = spawnSync(process.execPath, ['--input-type=module', '--check'], { input: bundle });
+assert.equal(syntax.status, 0, syntax.stderr.toString());
+const literal = bundle.match(/embeddedWorker = URL\.createObjectURL\(new Blob\(\[(.+?)\], \{ type: "text\/javascript" \}\)\);/);
+assert.ok(literal, 'embedded worker missing');
+const source = runInNewContext(literal[1]);
+let reply;
+const self = { postMessage: (value) => { reply = structuredClone(value); } };
+runInNewContext(source, { self });
+function check(puzzle, goal) {
+    const graph = restore(JSON.parse(JSON.stringify({ ...fresh(), ...asDesign(puzzle, goal) })));
+    reply = null;
+    self.onmessage({ data: { graph, minimize: true } });
+    assert.ok(reply && !reply.error, reply?.error);
+    const { proof, puzzle: published } = reply.design;
+    const reference = solveGraph(puzzle);
+    assert.equal(proof.unique, reference.unique);
+    assert.deepEqual(proof.answers.sort(), reference.answers.sort());
+    assert.equal(solveGraph(published).unique, reference.unique);
+    assert.ok(!('goal' in published) && !('observations' in published));
+}
+for (const kind of Object.keys(catalog)) {
+    const p = generate(defaults(kind)).items[0];
+    check(expandPuzzle(p), verify(p).answers[0]);
+}
+for (const item of Object.values(mixed)) check(item.puzzle(), item.goal);
+console.log('Standalone module syntax and embedded worker passed for 9 formats and both mixed puzzles.');
