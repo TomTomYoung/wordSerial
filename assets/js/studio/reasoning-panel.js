@@ -208,17 +208,56 @@ function trialPanel(root, { p, puzzle, answer, save }, score) {
 // Keep comparisons under the same reader assumptions when the author
 // toggles a public clue or examines another example in this project.
 const profiles = new WeakMap();
+function profileFor(project) {
+    if (!profiles.has(project))
+        profiles.set(project, { width: 32, assume: true, pairs: false, unavailable: new Set() });
+    return profiles.get(project);
+}
+const optionsFor = profile => ({ ...profile, unavailable: [...profile.unavailable] });
+
+function difficultyText(report) {
+    if (report.rating) return report.rating.score + ' / 8 点（' + report.rating.band + '）';
+    const reason = { multiple: '別解あり', none: '解なし', limited: '検査未完了' };
+    return '保留（' + (reason[report.proof.status] || '推論未完了') + '）';
+}
+
+// Score only the public clues, with the same assumptions as the full report.
+export function mountDifficulty(el, project, puzzle) {
+    let worker;
+    const stop = () => {
+        worker?.terminate();
+        worker = null;
+    };
+    const finish = report => {
+        if (!el.isConnected) return stop();
+        el.textContent = report ? difficultyText(report) : '評価できません';
+        stop();
+    };
+    try {
+        worker = createSearchWorker();
+        worker.onmessage = ({ data }) => finish(data.report);
+        worker.onerror = () => finish();
+        worker.postMessage({ reasoning: puzzle, options: optionsFor(profileFor(project)) });
+    } catch {
+        finish();
+    }
+    return stop;
+}
+
 export function mountReasoning(root, ctx) {
     const q = (sel) => root.querySelector(sel);
-    root.innerHTML = '<div class="spread"><h2>推論と難度</h2><button id="reportJson" disabled>評価 JSON</button></div>' +
-        '<p class="sub">解く人が試す手順の一例です。まず「組を残して比べる」を選び、「一つ仮定して矛盾を探す」を外すと、仮定なしで解けるか確認できます。点数が高いほど、この手順での負担が大きくなります。</p>' +
+    root.innerHTML = '<div class="spread"><h2>推論と難度</h2>' +
+        (ctx.backToCandidate ? '<button id="backToCandidate">作問候補に戻る</button>' : '') +
+        '<button id="reportJson" disabled>評価 JSON</button></div>' +
+        '<div class="difficulty">推定難度　<b role="status" id="reportScore"></b></div>' +
+        '<p class="sub">解く人が試す手順をもとに、難しさを8点満点で見積もります。点数が高いほど負担が大きくなります。下の「解き方」選択欄で手順を切り替えると、点数と内訳が変わります。</p>' +
         '<div class="hstack"><label>解き方<select id="strategy"><option value="single">候補を一つずつ絞る</option><option value="pairs">組を残して比べる</option></select></label><label>一度に比べる組<select id="compareWidth"><option>8</option><option selected>32</option><option>128</option></select></label>' +
         '<label class="toggle"><input type="checkbox" id="assume" checked>一つ仮定して矛盾を探す</label>' +
         '<button id="assess">再評価</button></div><div class="hstack techniques"></div>' +
         '<div class="replay" aria-live="polite"></div><section class="trials"></section>';
+    if (ctx.backToCandidate) q('#backToCandidate').onclick = ctx.backToCandidate;
     const out = q('.replay'), skills = q('.techniques'), download = q('#reportJson');
-    const profile = profiles.get(ctx.p) ?? { width: 32, assume: true, unavailable: new Set() };
-    profiles.set(ctx.p, profile);
+    const profile = profileFor(ctx.p);
     q('#compareWidth').value = String(profile.width);
     q('#assume').checked = profile.assume;
     q('#strategy').value = profile.pairs ? 'pairs' : 'single';
@@ -230,6 +269,7 @@ export function mountReasoning(root, ctx) {
     function run() {
         stop();
         download.disabled = true;
+        q('#reportScore').textContent = '評価中…';
         out.textContent = '公開した手がかりを照合中…';
         profile.width = Number(q('#compareWidth').value);
         profile.assume = q('#assume').checked;
@@ -238,9 +278,10 @@ export function mountReasoning(root, ctx) {
             else profile.unavailable.add(el.value);
         }
         profile.pairs = q('#strategy').value === 'pairs';
-        const options = { pairs:profile.pairs, width: profile.width, assume: profile.assume, unavailable: [...profile.unavailable] };
+        const options = optionsFor(profile);
         const fail = (message) => {
             stop();
+            q('#reportScore').textContent = '評価できません';
             out.textContent = message;
         };
         try {
@@ -253,6 +294,7 @@ export function mountReasoning(root, ctx) {
                 if (data.error) return fail(data.error);
                 stop();
                 const r = data.report;
+                q('#reportScore').textContent = difficultyText(r);
                 const label = report => (report.version === 'pairs/1' ? '組を残す' : '一つずつ絞る') +
                     '　' + (report.rating ? report.rating.score+'点' : '保留');
                 out.innerHTML = '<div class="field-example"><b>'+label(r)+'　／　'+label(data.alternative)+
