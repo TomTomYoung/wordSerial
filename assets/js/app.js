@@ -27,24 +27,24 @@ function refresh() {
 REG.on('change', refresh);
 refresh();
 
-// Keep the original word-list workspace live while switching views.
+// The workshop owns the home URL. Keep word-list editing and result links live.
+const inWorkshop = () => location.hash !== '#controls' && !location.hash.startsWith('#list-');
 let workshop;
 async function showWorkshop(bag) {
     workshop ??= import('./studio/app.js');
-    const {openWorkshop} = await workshop;
-    if(location.hash === '#studio') openWorkshop(bag);
+    const { openWorkshop } = await workshop;
+    if (inWorkshop()) openWorkshop(bag);
 }
-function navigate() {
-    const active = location.hash === '#studio';
-    document.querySelector('.app').hidden = active;
-    document.querySelector('#studio').hidden = !active;
-    if(active) showWorkshop();
+function navigate(bag) {
+    const active = inWorkshop();
+    el('.app').hidden = active;
+    el('#studio').hidden = !active;
+    document.title = active ? 'Word Serial｜謎解き工房' : 'Word Serial｜単語加工';
+    if (active) showWorkshop(bag);
 }
 document.addEventListener('send-to-workshop', e => {
-    history.pushState(null,'','#studio');
-    document.querySelector('.app').hidden=true;
-    document.querySelector('#studio').hidden=false;
-    showWorkshop(e.detail);
+    history.pushState(null, '', '#studio');
+    navigate(e.detail);
 });
-addEventListener('hashchange',navigate);
+addEventListener('hashchange', () => navigate());
 navigate();
