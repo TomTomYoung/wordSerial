@@ -125,7 +125,7 @@ function plan(puzzle) {
                 '縦に読んだとき、どの列にも続きがある' : '縦の全列が候補の単語になる';
         }
         if (n.op === 'gate' && puzzle.kind === 'trace')
-            title = n.b.endsWith('.count') ? '消える文字は各行で一つ' : '左札を消した後の語がすべて一致する';
+            title = n.b.endsWith('.count') ? '消える文字は各行で一つ' : '「消す前の語」を消した後の語がすべて一致する';
         if (n.op === 'gate' && puzzle.kind === 'sticks') title = '消える棒と増える棒が各1本';
         tests.push(task(i + '.out', title));
     }
@@ -135,7 +135,7 @@ function plan(puzzle) {
 
 // Only compare the cards needed by ONE printed fact or mandatory operation.
 // A small domain is projected back to each card, not treated as a full solution.
-function inspect(ctx, task, domains, spend) {
+function inspect(ctx, task, domains, spend, pairs) {
     const { g, inputs, names, name } = ctx;
     const values = [], support = new Map(task.vars.map((i) => [i, new Set()]));
     const focus = task.vars.filter((i) => domains[i].length > 1);
@@ -169,6 +169,7 @@ function inspect(ctx, task, domains, spend) {
         const ok = !failed && (!task.expected || same(prediction, task.expected));
         if (ok) {
             result.kept++;
+            if (pairs) pairs.add(focus.map(i=>domains[i].indexOf(values[i].out)).join(','));
             for (const i of task.vars) support.get(i).add(values[i].out);
             result.outputs.set(JSON.stringify(prediction), prediction);
             if (!result.values) result.values = values.slice();
@@ -223,15 +224,15 @@ function workingStep(ctx, task, result, history, type = 'compare') {
     const node = g.nodes[task.id];
     let action = task.project ? '指定された位置を直接確かめます。' :
         opTitle(node, task.id) + '　' + contracts[node.op][0];
-    if (ctx.kind === 'trace') action = node.op === 'gate' ? '1行目の左札から一字ずつ試しに消し、ほかの行でも同じ文字を消して確かめます。' :
-        '見本の右札で、消えた位置を左と右の両側から数えます。';
+    if (ctx.kind === 'trace') action = node.op === 'gate' ? '1行目の「消す前の語」から一字ずつ試しに消し、ほかの行でも同じ文字を消して確かめます。' :
+        '見本の「読む語」で、消えた位置を左と右の両側から数えます。';
     if (ctx.kind === 'window' || ctx.example === 'tide')
         action = '向きごとに穴の番号を書き出し、指定のマスが見えるか確かめます。';
     if (ctx.kind === 'square' && node.op === 'gate') action = '残った行を上下に並べ、一列ずつ候補一覧と照合します。';
     if (ctx.kind === 'route') action = node.op === 'source' ? '駅名の手がかりを旅程の同じ番号に書き込みます。' :
         '直前の駅から移動できる行き先を路線図で確かめます。';
     if (ctx.kind === 'fold') action = '針を通す束を、折り終わった帯の左右から選びます。';
-    if (ctx.kind === 'sound') action = '同じ札を字と拍の両方に区切って、左から同じ番号を読みます。';
+    if (ctx.kind === 'sound') action = '同じ語を字と拍の両方に区切って、左から同じ番号を読みます。';
     if (ctx.kind === 'sticks') action = '今の数字と移動後の数字で使う棒を比べ、消える棒と増える棒を分けます。';
     if (ctx.kind === 'ledger') action = '同じ読みの台帳を並べ、所属の列を比べます。';
     if (ctx.kind === 'rules' || node.op === 'rule') action = '各規則を見本に当て、予測した文字列を見本の出力と比べます。';
@@ -255,7 +256,7 @@ function reading(ctx, values) {
         const side = input('select', 'b')[0] === '1' ? '左' : '右';
         const pos = at('eraseby').gone;
         const picked = query.chain.filter((i) => g.nodes[i].op === 'read').map((i) => values[i].out);
-        return ['消えた場所は上から' + list(pos) + '番目です。右札を' + side + 'から数えます。',
+        return ['消えた場所は上から' + list(pos) + '番目です。「読む語」を' + side + 'から数えます。',
             pairs(puzzle.rows.map((r) => r[2]), picked[side === '左' ? 0 : 1]) + '。上から順につなぎます。'];
     }
     if (kind === 'square') return ['上から' + list(input('transpose')) + 'と並べます。',
@@ -318,6 +319,44 @@ function forwardSteps(ctx, result, history) {
     return { answer, steps };
 }
 
+// Keep exact pairs, including pairs that cannot eliminate an individual
+// source by themselves. Keys are indices into a single, unchanged pool.
+function intersect(ctx, tables, pool, log, previous, spend) {
+    for (const group of tables.values()) {
+        if (group.length < 2) continue;
+        const {ids:[a,b]} = group[0];
+        const common = new Set(group[0].pairs);
+        for (const r of group.slice(1)) {
+            spend(common.size);
+            for (const key of common) if (!r.pairs.has(key)) common.delete(key);
+        }
+        const needs = unique(group.flatMap(r=>r.task.needs));
+        if (!common.size) return {conflict:'すべての手がかりに合う組がありません。',skills:needs,tried:group[0].tried};
+        const entries = [...common].map(key=>key.split(',').map(Number));
+        const changes = [];
+        for (const [j,id] of [a,b].entries()) {
+            const support = new Set(entries.map(v=>v[j]));
+            const domain = pool[id].filter((_,i)=>support.has(i));
+            if (domain.length < pool[id].length) changes.push({id,label:ctx.names[id],before:pool[id].length,
+                after:domain.length,domain,remaining:domain.slice(0,6).map(v=>ctx.name(id,v))});
+        }
+        if (!changes.length) continue;
+        const showPair = key => {
+            const [i,j] = key.split(',').map(Number);
+            return ctx.name(a,pool[a][i]) + '・' + ctx.name(b,pool[b][j]);
+        };
+        const describe = set => [...set].slice(0,5).map(showPair).join(' ／ ') + (set.size > 5 ? ' ほか' : '');
+        log.push({type:'compare',method:'pairs',title:'複数の手がかりに共通する組を残す',
+            links:unique(group.flatMap(r=>r.task.vars.map(i=>previous[i])).filter(Boolean)),skills:needs,
+            action:group.map(r=>r.task.title+'のは'+r.pairs.size+'組（'+describe(r.pairs)+'）。').join(' '),
+            reason:ctx.names[a]+'と'+ctx.names[b]+'を組にしたまま照合します。',
+            conclusion:'共通するのは'+common.size+'組（'+describe(common)+'）。',
+            tried:group[0].tried, kept:common.size, counts:group.map(r=>r.pairs.size),
+            changes:changes.map(({domain,...c})=>c), examples:[]});
+        for (const c of changes) { pool[c.id]=c.domain; previous[c.id]=log.length; }
+        return {progress:true};
+    }
+}
 function reason(ctx, options) {
     const { sources, tests, query, names, name } = ctx;
     const width = Number.isInteger(options.width) ? Math.max(1, Math.min(options.width, 128)) : 32;
@@ -334,13 +373,21 @@ function reason(ctx, options) {
     function deduce(pool, log, previous) {
         const inspected = new Map();
         const observations = new Map();
+        const tables = new Map();
         while (true) {
             const queue = tests.filter((t) => !missing(t) && size(t, pool) <= width &&
                 inspected.get(t) !== size(t, pool)).sort((a,b) => size(a, pool) - size(b, pool));
             let progress = false;
             for (const task of queue) {
                 inspected.set(task, size(task, pool));
-                const r = inspect(ctx, task, pool, spend);
+                const ids = task.vars.filter(i=>pool[i].length > 1);
+                const pairs = options.pairs && task.expected && ids.length === 2 ? new Set() : null;
+                const r = inspect(ctx, task, pool, spend, pairs);
+                if (pairs) {
+                    const key = ids.join(',');
+                    if (!tables.has(key)) tables.set(key,[]);
+                    tables.get(key).push({task,pairs,ids,tried:r.tried});
+                }
                 if (!r.kept) return { conflict: task.title, rejection: r.rejection, skills: task.needs, tried: r.tried };
                 if (task.expected && !observations.has(task)) observations.set(task, {
                     title: task.title, tried: r.tried, kept: r.kept, examples: r.examples,
@@ -353,6 +400,15 @@ function reason(ctx, options) {
                 }
                 progress = true;
                 break;
+            }
+            if (!progress && options.pairs) {
+                const combined = intersect(ctx,tables,pool,log,previous,spend);
+                if (combined?.conflict) return combined;
+                progress = combined?.progress;
+            }
+            if (progress && options.pairs) {
+                tables.clear();
+                inspected.clear();
             }
             if (!progress) return { observations: [...observations.values()] };
         }
@@ -417,7 +473,7 @@ function reason(ctx, options) {
                     '組の照合が必要です。設定は' + width + '組までです。' :
                     '一つの条件ずつでは候補を絞り切れません。';
             const hint = obstacle ? techniques[obstacle][1] :
-                hard ? '先に一部の札や位置を確定できる見本を追加します。' :
+                hard ? '先に一部の語や位置を確定できる見本を追加します。' :
                     options.assume === false ? '仮定を一つ許し、矛盾が出るか試します。' :
                         '残った候補で予測が異なる見本を用意します。';
             return finish('stalled', { message, hint, observations, obstacle, alternatives,
@@ -456,8 +512,8 @@ function rate(model, ctx) {
     const focus = hardest >= 0 ? hardest : model.steps.findIndex((s) => s.tried === width && s.type !== 'read');
     const step = model.steps[focus];
     const help = step.skills.map((k) => techniques[k][1]);
-    const suggestion = hardest >= 0 ? '仮置きした札をほかの条件にも当てはめるよう促します。' :
-        ctx.kind === 'trace' ? '左札と残った語を上下にそろえ、抜けた位置に丸をつけます。' :
+    const suggestion = hardest >= 0 ? '仮に選んだ語をほかの条件にも当てはめるよう促します。' :
+        ctx.kind === 'trace' ? '「消す前の語」と残った語を上下にそろえ、抜けた位置に丸をつけます。' :
         ctx.kind === 'square' ? '上から二行だけ書き、縦にできた二文字から始まる単語を探します。' :
         help[0] ?? '候補を一行に一つ書き、条件に合わない行を消します。';
     const guidance = [
@@ -478,7 +534,7 @@ export function analyzeReasoning(publicPuzzle, options = {}) {
     const exact = solveGraph(ctx.g, options.limits);
     const status = exact.stopped ? 'limited' : !exact.matches.length ? 'none' : exact.unique ? 'unique' : 'multiple';
     const proof = { status, reason: exact.reason, paths: exact.matches.length, answers: exact.answers.length };
-    const out = { proof, available, rating: null };
+    const out = { proof, available, rating: null, version:options.pairs ? 'pairs/1' : 'single/1' };
     if (status === 'limited' || status === 'none') return out;
     const model = reason(ctx, options);
     if (model.status === 'reached' && (status !== 'unique' || !same(model.answer, exact.answers[0])))

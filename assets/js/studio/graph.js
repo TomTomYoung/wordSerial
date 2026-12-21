@@ -7,7 +7,7 @@ import { integer, must } from './search.js';
 export const operations = {
     source: ['素材', 0, '一行に一語（同じ語も保持）'],
     erase: ['文字を消す', 1, '消す文字'],
-    eraseby: ['指定札の文字を消す', 2],
+    eraseby: ['指定した語の文字を消す', 2],
     read: ['位置を読む', 2, '左 または 右（第2入力は位置列）'],
     take: ['順番を指定', 1, '例　3,1,2'],
     reverse: ['逆順', 1],
@@ -206,4 +206,25 @@ export function removeNode(nodes, i) {
             }
             return copy;
         });
+}
+
+// Semantic checks for automatically constructed wires. A manual graph can also
+// carry data from a custom source, whose meaning is unknown until evaluation.
+export function portShape(node, port, rows, unit = '字') {
+    const op = node.op;
+    const meaning = ['erase', 'eraseby'].includes(op) && ['gone','kept'].includes(port)
+        ? '行ごとの位置' : op === 'locate' || op === 'coords' ? '行と列'
+        : port === 'positions' && ['transform','overlay'].includes(op) ? '通し番号'
+        : op === 'compare' ? '判定' : '文字列';
+    return { meaning, rows, unit: node.unit ?? unit };
+}
+
+export function checkWire(op, a, b) {
+    if (op === 'overlay' && b.meaning !== '通し番号')
+        return '穴には盤全体で数えた通し番号が必要です。「各行の位置を座標にする」→「座標を回転・反転する」の位置番号を使います。';
+    if (op === 'read' && (b.meaning !== '行ごとの位置' || a.unit !== b.unit))
+        return '読む語と消えた位置は、同じ数え方（字または拍）でそろえます。';
+    if (['read','zip','compare'].includes(op) && a.rows !== b.rows) return '二つの入力の行数をそろえます。';
+    if (op === 'compare' && a.meaning !== b.meaning) return '位置どうし、または文字どうしを比べます。';
+    return '';
 }

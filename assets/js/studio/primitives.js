@@ -61,7 +61,7 @@ export const primitives = {
     observe: spec('行を観測する', ['観測したい行の一覧'], '行番号を指定順に　例 3,1', {},
         ['指定した行だけを順に観測する', '観測した行と反復箇所が一致する入力を残す', '未観測行', '全行の位置と総行数が既知なら可'],
         (a, b, param) => ({ out: select(a, param.trim().split(/[,、\s]+/)) }), '1'),
-    select: spec('番号で行を選ぶ', ['札の一覧', '番号を1行ずつ'], '', {},
+    select: spec('番号で行を選ぶ', ['候補の一覧', '番号を1行ずつ'], '', {},
         ['番号の行を順に取り出す。重複可', '該当行と番号列が同時に成立する組を残す', '未選択行と同値の番号', '番号と全行の対応があれば可'],
         (a, b) => ({ out: select(a, b) })),
     field: spec('表の列を取り出す', ['各行を | で区切った表'], '左からの列番号', {},
@@ -194,8 +194,8 @@ export const primitives = {
             accept(a.length && to && next?.split(/[,、]/).includes(to), 'この行き先には進めません。');
             return { out: [...a, to], last: b };
         }, '港=灯,森\n灯=港\n森=港'),
-    visits: spec('登場回数を記録する', ['経路や札の列'], '', {},
-        ['各行の値がそこまでに何回現れたかを返す。初回は1', '同じ値の再登場位置と回数が整合する入力を残す', '地点名や札の値', '一般に不可'],
+    visits: spec('登場回数を記録する', ['経路や単語の列'], '', {},
+        ['各行の値がそこまでに何回現れたかを返す。初回は1', '同じ値の再登場位置と回数が整合する入力を残す', '地点名や単語', '一般に不可'],
         (a) => {
             const counts = new Map();
             return { out: a.map((s) => {
@@ -204,14 +204,14 @@ export const primitives = {
                 return String(n);
             }) };
         }),
-    cycle: spec('繰り返して読む', ['各行の読み札', '各行の回数'], '', { positions: '位置番号' },
-        ['各行の回数に対応する位置を読む。末尾の次は先頭', '位置の余りと読みが成立する札と回数を残す', '何周したかと未参照部分', '1周以内で位置が既知なら回数を復元可'],
+    cycle: spec('繰り返して読む', ['各行の読む語', '各行の回数'], '', { positions: '位置番号' },
+        ['各行の回数に対応する位置を読む。末尾の次は先頭', '位置の余りと読みが成立する語と回数を残す', '何周したかと未参照部分', '1周以内で位置が既知なら回数を復元可'],
         (a, b, param, unit) => {
-            accept(a.length === b.length, '読み札と回数の行数をそろえてください。');
+            accept(a.length === b.length, '読む語と回数の行数をそろえてください。');
             const positions = [];
             const out = a.map((s, i) => {
                 const chars = units(s, unit);
-                accept(chars.length, '空の読み札は使えません。');
+                accept(chars.length, '空の読む語は使えません。');
                 const pos = index(b[i], Number.MAX_SAFE_INTEGER) % chars.length;
                 positions.push(String(pos + 1));
                 return chars[pos];
@@ -245,7 +245,7 @@ export const primitives = {
             accept(a.every(Boolean), '規則には空でない入力を使ってください。');
             return { out: a.map(ruleBook[name]) };
         }),
-    nth: spec('字・拍を選んで拾う', ['読み札', '数え方と番号　例 拍3'], '',
+    nth: spec('字・拍を選んで拾う', ['読む語', '数え方と番号　例 拍3'], '',
         { ordinal: '番号', unit: '数え方' },
         ['字または拍で全行の同じ番号を読む', '見本と本番が同じ単位・番号で成立する組を残す', '読まない位置', '一般に不可'],
         (a, b) => {

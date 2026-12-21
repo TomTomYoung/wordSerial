@@ -54,7 +54,7 @@ export function findPairs(pool, key, goal, other, unit, cap = 250) {
     }
     const empty = rows.findIndex((row) => !row.length);
     if (empty >= 0)
-        throw Error(empty + 1 + ' 行目の左右の札がそろいません。候補を追加してください。');
+        throw Error(empty + 1 + ' 行目の「消す前の語」と「読む語」がそろいません。「読む語の候補」に消す前と後の語も入れてください。');
     const counts = rows.map((row) => row.reduce((n, b) => n + b.left.length * b.right.length, 0));
     const order = rows.map((_, i) => i).sort((a, b) => counts[a] - counts[b]);
     const used = new Set(), chosen = [], output = [];
@@ -97,6 +97,6 @@ export function findPairs(pool, key, goal, other, unit, cap = 250) {
     }
     step(0);
     if (!output.length)
-        throw Error(stopped ? '探索上限です。候補を絞ってください。' : '左右の札を重複なく割り当てられません。');
+        throw Error(stopped ? '探索上限です。候補を絞ってください。' : '消す前の語と読む語が重複します。「読む語の候補」に別の語を追加してください。');
     return { output, stopped, counts, visits: visited };
 }

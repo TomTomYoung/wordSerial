@@ -1,3 +1,4 @@
+import { readSeries } from './series.js';
 import { readTrial } from './trials.js';
 import { catalog, defaults } from './catalog.js';
 import { operations, starter, usesUnit } from './graph.js';
@@ -151,6 +152,7 @@ export function restore(raw, stage = false) {
             new Set(raw.trials.map((r) => r?.id)).size === raw.trials.length, '試遊記録の件数と重複を確認してください。');
         p.trials = raw.trials.map((r) => readTrial(r));
     }
+    if (!stage && raw.series != null) p.series = readSeries(raw.series);
     if (!stage && raw.sequence != null) {
         must(Array.isArray(raw.sequence) && raw.sequence.length <= 12, '小問は12件までです。');
         p.sequence = raw.sequence.map((s) => {

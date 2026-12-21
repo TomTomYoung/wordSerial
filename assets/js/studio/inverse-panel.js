@@ -1,3 +1,5 @@
+import { renderPairs, renderAdvice } from './pair-panel.js';
+import { pointTo } from './guide.js';
 import { mountReasoning } from './reasoning-panel.js';
 import { createSearchWorker } from './worker-client.js';
 import { operations, ports, portNames, runGraph } from './graph.js';
@@ -23,14 +25,14 @@ export function inversePanel({ p, $, go, safe, flash, save, preview }) {
     let thread, disposeAssessment;
     box.innerHTML =
         '<div class="spread"><h2>答えから素材を探す</h2><button id="graphDemo">作例「ほし」を開く</button></div>' +
-        '<p class="sub">下の素材ノードで候補の選び方を指定し、答えと、ヒントに使える出力を選びます。逆算後は答えを伏せて検証します。</p>' +
+        '<p class="sub">「答えにする出力」は解く人に尋ねる値、「作りたい答え」は作者だけが指定する目標です。「公開する手がかり」を開き、解く人に見せる工程の結果を選びます。</p>' +
         '<div class="inverse-grid"><label>答えにする出力<select id="goalPort"><option value="">出力を選択</option>' +
         refs.map((r) => '<option value="' + r + '">' + esc(nodeName(nodes, r)) + '</option>').join('') +
         '</select></label><label>作りたい答え（行ごとに指定、空の行は ∅）<textarea id="graphGoal" rows="1" maxlength="24000">' +
         esc(settings.goal) +
         '</textarea></label></div>' +
         '<div id="observed"></div><details id="evidence"><summary></summary><div class="inverse-grid"></div></details>' +
-        '<div class="hstack"><button class="major" id="invert">逆算して検証</button><button id="minGraph">最小枚数を探す</button></div>' +
+        '<div class="hstack"><button class="major" id="invert">逆算して検証</button><button id="minGraph">必要な手がかりの最少数を探す</button></div>' +
         '<div id="design" aria-live="polite"></div>';
     const output = $('#design');
     $('#goalPort').value = settings.query;
@@ -101,7 +103,7 @@ export function inversePanel({ p, $, go, safe, flash, save, preview }) {
         go('graph');
         $('#invert').click();
     };
-    function render({ generated: g, puzzle: q, proof: r, minimum, sources, selected }) {
+    function render({ generated: g, puzzle: q, proof: r, minimum, sources, selected, advice }) {
         if (!g.count) {
             preview();
             output.textContent = g.stopped
@@ -117,9 +119,9 @@ export function inversePanel({ p, $, go, safe, flash, save, preview }) {
         }
         const status = r.stopped ? '判定保留' : r.unique ? '答えは1つ' : r.countAnswers + ' 通りの答え';
         const minimumNote = minimum?.exact
-            ? '最小 ' + q.clues.length + ' 枚で確定'
+            ? '最小 ' + q.clues.length + ' 件で確定'
             : minimum
-              ? '最小枚数は未確定です。選択を保ちました。'
+              ? '最少数は未確定です。選択を保ちました。'
               : '';
         const playable =
             r.unique && r.answers[0].length === 1 && r.answers[0][0].trim() && r.answers[0][0].length <= 512;
@@ -163,6 +165,7 @@ export function inversePanel({ p, $, go, safe, flash, save, preview }) {
             '</span></div>' +
             (r.stopped ? '<p>' + esc(r.reason) + '。表示は途中までです。</p>' : '') +
             (r.example ? '<p>別解の素材　' + esc(sourceSummary(r.example)) + '</p>' : '') +
+            renderAdvice(advice) + renderPairs(q) +
             '<details><summary>候補の絞り込みと計算量</summary><p class="sub">作問時の分岐 ' +
             (g.stats.branches ?? '—') +
             ' 回 ・ 局所関係の評価 ' +
@@ -201,6 +204,13 @@ export function inversePanel({ p, $, go, safe, flash, save, preview }) {
                 : '大きな設計は問題 JSON で保存できます。') +
             '計算上の一意性は、語の自然さや人が解ける難しさを保証しません。</p><div id="materialPreview"></div></div>' +
             '<section class="controls reasoning" id="reasoning"></section>';
+        if ($('#applyEvidence')) $('#applyEvidence').onclick = () => {
+            p.nodes = [...nodes,...advice.extra];
+            p.inverse = {...settings,observations:advice.observations,clues:advice.observations.map(c=>c.ref), index:0};
+            go('graph',false);
+            $('#invert').click();
+            pointTo($('#design'));
+        };
         disposeAssessment = mountReasoning($('#reasoning'), {
             p, puzzle: q, answer: playable ? r.answers[0][0] : null, save,
         });
@@ -280,7 +290,7 @@ export function inversePanel({ p, $, go, safe, flash, save, preview }) {
             stop();
             output.textContent = '探索を実行できません。設計と候補の量を確認してください。';
         };
-        current.postMessage({ graph: { nodes, unit: p.unit, inverse: settings }, minimize });
+        current.postMessage({ graph: { nodes, unit: p.unit, inverse: settings }, minimize, advice:true });
     });
     $('#invert').onclick = () => run(false);
     $('#minGraph').onclick = () => run(true);

@@ -840,3 +840,19 @@
 #studio .reasoning .dismiss { display: block; margin: 0 0 10px auto; }
 #studio .reasoning .session :is(label,button,textarea,p) { margin-block: 7px; }
 #studio .reasoning .session .quit { color: #93412d; margin-left: 8px; }
+
+#studio :is(#autoPairs,#seriesCheck) { margin-bottom: 16px; }
+#studio :is(#autoPairs,#seriesCheck) summary { color: var(--accent); font-size: 1.05rem; }
+#studio :is(#autoPairs,#seriesCheck) > * + * { margin-top: 12px; }
+#studio .pair-proof { display: grid; gap: 6px; }
+#studio .pair-scroll { overflow: auto; max-height: 420px; }
+#studio .pair-scroll table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: .9rem; }
+#studio .pair-scroll :is(th,td) { text-align: center; padding: 7px; border-bottom: 1px solid #d5e5de; }
+#studio .pair-scroll th { position: sticky; top: 0; background:#edf4f1; }
+#studio .pair-scroll .survives { font-weight: 700; background: #fff2cb; }
+#studio .menu-body { max-height: 74vh; overflow-y: auto; }
+#studio .word-source { justify-content: center; margin: 0 0 12px; }
+#studio .word-source button { overflow-wrap: anywhere; }
+#studio :is(#seriesCheck,#autoPairs) > summary { cursor:pointer; }
+#studio .guide-links button.located, #studio .located { scroll-margin: 90px 0 20px; }
+#studio .graph-node .node-fields details { font-size: .89rem; color: var(--muted); }

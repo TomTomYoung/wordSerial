@@ -1,6 +1,6 @@
+import { nodeExample } from './node-help.js';
 import { catalog, defaults } from './catalog.js';
 import { generate, verify } from './engine.js';
-import { primitives } from './primitives.js';
 import { ruleBook } from './models.js';
 import { operations } from './graph.js';
 import { asDesign, combine, expandPuzzle, mixed, exampleOf } from './composition.js';
@@ -25,7 +25,7 @@ const templates = [
     ['9形式の基本形', Object.entries(catalog).map(([k, d]) => [k, d[0]])],
 ];
 export const palette = '<section id="palette" class="box"><div><span class="eyebrow">RECIPES</span>' +
-    '<h2>分解して使う</h2></div><div class="template-select"><select aria-label="展開する作例" id="template">' +
+    '<h2>作例を分解して使う</h2><small>「設計を開く」は今の設計と入れ替えます。「末尾に追加」は今の工程の後につなげます。</small></div><div class="template-select"><select aria-label="展開する作例" id="template">' +
     templates.map(([title, entries]) => '<optgroup label="' + title + '">' +
         entries.map(([key, name]) => '<option value="' + key + '">' + name + '</option>').join('') +
         '</optgroup>').join('') +
@@ -79,7 +79,7 @@ export function wirePalette({ p, $, go, safe, flash }) {
     });
     $('#newOp').onchange = () => {
         const op = $('#newOp').value;
-        $('#opNote').textContent = primitives[op]?.contract[0] || operations[op][2] || operations[op][0];
+        $('#opNote').textContent = '例　' + nodeExample(op) + '。「＋ 追加」で末尾に工程を作り、入力元を選びます。';
         $('#addRules').hidden = op !== 'rule';
     };
     $('#newOp').onchange();

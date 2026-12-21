@@ -83,7 +83,7 @@ export function prepareTrace(d) {
     must(key.length === 1, '消す文字を一つ指定してください。');
     const suffix = key[0] === 'ね' ? 'こ' : 'ね';
     const sample = [key[0] + suffix, suffix, 'はこ', 'は'];
-    const cues = [clue('example', sample, '見本　' + sample[0] + ' → ' + sample[1] + '　｜　はこ → は')];
+    const cues = [clue('example', sample, '見本　「' + sample[0] + '」が「' + sample[1] + '」になったら、「はこ」から「は」を拾います。')];
     return { unit, goal, other, seeds, key, cues };
 }
 export function backwards(d) {
@@ -97,11 +97,11 @@ export function backwards(d) {
             note: '左右を自動探索 ・ 行ごとの組数 ' + counts.join(' × ') + ' ・ 削除後も候補にある語',
         };
     }
-    must(seeds.length === goal.length, '目標と同じ行数の左札を用意するか、空欄で自動探索してください。');
+    must(seeds.length === goal.length, '「消す前の語」は答えの長さと同じ行数にします。全行を空にすると自動で探します。');
     const cuts = seeds.map((w, i) => erase(w, d.key, unit, i + 1));
     must(
         cuts.every((t) => t.gone.length === 1),
-        '各行の左札に、消す文字をちょうど一つ入れてください。',
+        '「消す前の語」の各行に「消す文字」を一つずつ入れてください。',
     );
     const queries = cuts.map(({ gone: [n] }, i) => [
         { n, v: goal[i] },
@@ -114,9 +114,9 @@ export function backwards(d) {
         unit,
     );
     const missing = pools.findIndex((a) => !a.length);
-    must(
-        missing < 0,
-        '右札の' + (missing + 1) + '行目に合う語がありません。素材を追加するか、逆側の条件を緩めてください。',
+    if (missing >= 0) throw Error(
+        '「' + seeds[missing] + '」で消す位置は' + cuts[missing].gone[0] + '番目です。「読む語の候補」に左からその位置が「' + goal[missing] + '」' +
+            (other.length ? '、右からその位置が「' + other[missing] + '」' : '') + 'になる語を追加してください。',
     );
     const { output, stopped, visits } = assignments(pools);
     must(
@@ -138,7 +138,7 @@ export function backwards(d) {
         note:
             '各行の候補 ' +
             pools.map((a) => a.length.toLocaleString()).join(' × ') +
-            ' 語 ・ 左札を除外・右札の重複なし',
+            ' 語 ・ 消す前の語を除外・読む語の重複なし',
     };
 }
 export function traceSolutions(p) {
@@ -156,7 +156,7 @@ export function traceSolutions(p) {
             result.push({
                 ...choice(
                     picked.join(''),
-                    '「' + key + '」を除外。右札の' + direction + ' → ' + picked.join('・'),
+                    '「' + key + '」を除外。「読む語」の' + direction + ' → ' + picked.join('・'),
                 ),
                 cuts,
                 mirror,

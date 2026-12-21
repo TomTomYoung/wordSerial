@@ -1,3 +1,4 @@
+import { examples } from './examples.js';
 import { el, getBatchSize, waitFrame } from '../dom.js';
 import { execute } from '../../domain/ops/runner.js';
 import { commit, transact, progress } from '../components/bag-list.js';
@@ -66,7 +67,20 @@ export function initOperationsPanel() {
             if (!input.labels?.length) input.setAttribute('aria-label', input.title || input.placeholder);
         }
     }
-    picker.onchange = () => groups.forEach((group, i) => group.hidden = i !== picker.selectedIndex);
+    for (const group of groups) {
+        const inputs = group.querySelectorAll('select[id^=selSrc],#selLkpFlt');
+        inputs.forEach((select, i) => {
+            const label = document.createElement('label');
+            label.className = 'source-name';
+            label.textContent = inputs.length === 1 ? '加工するリスト' : i ? 'リスト B' : 'リスト A';
+            select.before(label);
+            label.append(select);
+        });
+    }
+    picker.onchange = () => {
+        groups.forEach((group, i) => group.hidden = i !== picker.selectedIndex);
+        field('opGuide').textContent = examples[picker.value] + ' 結果は新しいリストに入ります。';
+    };
     picker.value = 'selSrcUnionA';
     picker.onchange();
     field('selSimilarityMetric').onchange = event => {

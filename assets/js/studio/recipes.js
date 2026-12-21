@@ -35,14 +35,14 @@ function traceMaterials(d) {
     const { unit, goal, other, seeds, key, cues } = prepareTrace(d);
     const words = new Set(lines(d.pool)),
         fixed = !!seeds.length;
-    must(!fixed || seeds.length === goal.length, '左札と答えの行数をそろえてください。');
+    must(!fixed || seeds.length === goal.length, '「消す前の語」を答えの長さと同じ行数にしてください。');
     const cuts = [];
     for (const w of fixed ? seeds : words) {
         const { input, output, gone } = erase(w, key[0], unit);
-        if (fixed) must(gone.length === 1, '各左札から一つずつ消してください。');
+        if (fixed) must(gone.length === 1, '「消す前の語」の各行に「消す文字」を一つずつ入れてください。');
         if (gone.length === 1 && (fixed || words.has(output))) cuts.push({ input, output, gone });
     }
-    if (!cuts.length) throw Error('左札の候補がありません。削除前と削除後の語を加えてください。');
+    if (!cuts.length) throw Error('「消す前の語」の候補がありません。削除前と削除後の語を加えてください。');
     const positions = new Set(cuts.map((r) => r.gone[0]));
     const pools = goal.map(() => []);
     const reserved = new Set(seeds);
@@ -306,7 +306,7 @@ function traceSpace(p) {
                 join(picked),
                 '「' +
                     v[key] +
-                    '」を除外。右札の' +
+                    '」を除外。「読む語」の' +
                     v[side] +
                     'から ' +
                     positions.join('・') +

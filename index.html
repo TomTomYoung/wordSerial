@@ -22,7 +22,7 @@
         <button id="btnRedo" disabled>やり直す</button>
       </div>
     </header>
-    <div id="notice" role="status">リストを追加してから、加工したい操作を選んでください。</div>
+    <div id="notice" role="status">単語を比べるなら「例の2リストで始める」。問題を作るなら「謎解き工房を開く」。どちらも入力なしで試せます。</div>
     <div class="layout">
       <aside class="sidebar card" id="controls">
         <nav class="tabs" aria-label="作業">
@@ -31,18 +31,23 @@
           <button class="tab-button" data-tab="export">保存</button>
         </nav>
         <section class="tab-panel active" data-panel="import">
+          <div class="guide"><strong>リストは、単語をまとめたものです</strong>
+            <p>最初は0件です。下の例、用意された辞書、自分の入力やファイルのどれでも始められます。</p>
+            <button class="primary" id="tryLists">例の2リストで始める</button>
+            <p>「空の名前」と「夕で始まる語」を追加し、両方にある「夕空」を探す準備をします。</p>
+          </div>
           <div class="row"><h2>単語を入力</h2><button id="btnExample">例を入れる</button></div>
           <label for="bagNameInput">リスト名（任意）</label>
           <input id="bagNameInput" placeholder="例　空の色">
           <label for="pasteArea">1行に1語</label>
           <textarea id="pasteArea" rows="5" placeholder="青空&#10;夕空&#10;星空"></textarea>
-          <p class="muted">全角英数や半角カナなどを統一し、重複と空行を除きます。</p>
+          <p class="muted">「例を入れる」は入力欄を埋めます。「＋ リストを追加」で登録し、表記の違いを整えて重複と空行を除きます。</p>
           <button id="btnMakeBagFromText" class="primary">＋ リストを追加</button>
           <hr>
           <h2>ファイル・辞書から追加</h2>
           <input type="file" id="filePick" accept=".json,.txt" hidden>
           <button id="btnFileSelect">JSON・TXT ファイルを開く</button>
-          <label for="selFile">収録辞書</label>
+          <label for="selFile">収録辞書</label><p id="dictionaryNote" class="muted">一覧が出たら一つ選び、「読み込む」を押してください。</p>
           <div class="row">
             <select id="selFile"><option>一覧を取得中…</option></select>
             <button id="btnLoad" disabled>読み込む</button>
@@ -51,7 +56,7 @@
         <section class="tab-panel" data-panel="operations">
           <p class="requires-input">先に「入力」からリストを追加してください。</p>
           <label for="operation">操作を選択</label>
-          <select id="operation"></select>
+          <select id="operation"></select><div class="guide" id="opGuide" aria-live="polite"></div>
           <div class="panel-grid">
             <div class="op-group">
               <h4>かな正規化</h4>
@@ -89,8 +94,8 @@
                   をひらがな化</label>
               </div>
               <div class="inline">
-                <input id="appendPrefix" class="input" placeholder="prefix" title="先頭につける文字列" />
-                <input id="appendSuffix" class="input" placeholder="suffix" title="末尾につける文字列" />
+                <input id="appendPrefix" class="input" placeholder="先頭に付ける文字" title="先頭につける文字列" />
+                <input id="appendSuffix" class="input" placeholder="末尾に付ける文字" title="末尾につける文字列" />
                 <button id="btnAppend" class="btn" title="付与を実行します">付与</button>
               </div>
             </div>
@@ -155,25 +160,25 @@
               </div>
               <div class="inline">
                 <input id="cartesianJoiner" class="input tight" placeholder="連結文字 (なし)" title="間に挟む文字 (例: の, -)" />
-                <label class="muted small">Limit <input id="cartesianLimit" type="number" min="1" class="input tight"
+                <label class="muted small">生成数の上限 <input id="cartesianLimit" type="number" min="1" class="input tight"
                     value="10000" title="生成数の上限 (安全のため)"></label>
-                <button id="btnCartesian" class="btn" title="直積結合を実行します">結合 (Join)</button>
+                <button id="btnCartesian" class="btn" title="直積結合を実行します">すべての組を結合</button>
               </div>
             </div>
 
             <div class="op-group">
               <h4>包含フィルタ</h4>
-              <p class="muted small" style="margin: 4px 0 8px;">辞書（Lookup リスト）に含まれる単語のみを残します。</p>
+              <p class="muted small" style="margin: 4px 0 8px;">辞書（リスト B）に含まれる単語のみを残します。</p>
               <div class="inline">
                 <select id="selSrcFlt" class="input" title="フィルタ対象のリストを選択"></select>
                 <select id="selLkpFlt" class="input" title="辞書として使うリストを選択"></select>
                 <button id="btnFlt" class="btn" title="辞書リストに含まれている単語だけを残します">共通の語を抽出</button>
               </div>
               <div class="inline">
-                <label class="muted small" title="処理前に対象リストをひらがな化します"><input type="checkbox" id="ckPreNormFltSrc"> リスト
+                <label class="muted small" title="処理前に対象リストをひらがな化します"><input type="checkbox" id="ckPreNormFltSrc"> リスト A
                   をひらがな化</label>
                 <label class="muted small" title="処理前に辞書リストをひらがな化します"><input type="checkbox" id="ckPreNormFltLookup">
-                  Lookup をひらがな化</label>
+                  リスト B をひらがな化</label>
               </div>
             </div>
 
@@ -182,9 +187,9 @@
               <p class="muted small" style="margin: 4px 0 8px;">文字数が指定範囲内の単語のみを抽出します。</p>
               <select id="selSrcLen" class="input" title="入力とするリストを選択"></select>
               <div class="inline">
-                <label class="muted small">min <input id="lenMin" type="number" min="0" class="input tight" value="1"
+                <label class="muted small">最小 <input id="lenMin" type="number" min="0" class="input tight" value="1"
                     title="最小文字数"></label>
-                <label class="muted small">max <input id="lenMax" type="number" min="1" class="input tight" value="10"
+                <label class="muted small">最大 <input id="lenMax" type="number" min="1" class="input tight" value="10"
                     title="最大文字数"></label>
                 <button id="btnLengthFilter" class="btn" title="指定した長さの範囲内の単語を抽出します">適用</button>
               </div>
@@ -203,12 +208,12 @@
                   をひらがな化</label>
               </div>
               <div class="inline">
-                <input id="prefixValue" class="input" placeholder="前方一致（prefix）" title="開始文字列を指定" />
-                <button id="btnPrefix" class="btn" title="指定した文字列で始まる単語を抽出します">prefix filter</button>
+                <input id="prefixValue" class="input" placeholder="先頭の文字" title="開始文字列を指定" />
+                <button id="btnPrefix" class="btn" title="指定した文字列で始まる単語を抽出します">この文字で始まる語</button>
               </div>
               <div class="inline">
-                <input id="suffixValue" class="input" placeholder="後方一致（suffix）" title="終了文字列を指定" />
-                <button id="btnSuffix" class="btn" title="指定した文字列で終わる単語を抽出します">suffix filter</button>
+                <input id="suffixValue" class="input" placeholder="末尾の文字" title="終了文字列を指定" />
+                <button id="btnSuffix" class="btn" title="指定した文字列で終わる単語を抽出します">この文字で終わる語</button>
               </div>
             </div>
 
@@ -222,7 +227,7 @@
               </div>
               <div class="inline">
                 <input id="containsValue" class="input" placeholder="入力文字列を含む語" title="検索したい文字列" />
-                <button id="btnContains" class="btn" title="指定した文字列を含む単語を抽出します">contains filter</button>
+                <button id="btnContains" class="btn" title="指定した文字列を含む単語を抽出します">この文字を含む語</button>
               </div>
             </div>
 
@@ -233,8 +238,8 @@
               <div class="inline">
                 <input id="regexPattern" class="input" placeholder="例：^[ぁ-ゔ]{2,3}$" title="正規表現パターンを入力" />
                 <label class="muted small" title="マッチしないものを抽出する場合にチェック"><input type="checkbox" id="regexInvert">
-                  逆一致</label>
-                <button id="btnRegex" class="btn" title="正規表現でフィルタします">filter_regex</button>
+                  一致しない語を残す</label>
+                <button id="btnRegex" class="btn" title="正規表現でフィルタします">正規表現で抽出</button>
               </div>
               <div class="inline">
                 <label class="muted small" title="処理前に入力リストをひらがな化します"><input type="checkbox" id="ckPreNormRegex"> リスト
@@ -261,21 +266,21 @@
                   <option value="number">Number</option>
                   <option value="date_ymd">Date (YMD)</option>
                   <option value="uuid">UUID</option>
-                  <option value="hiragana">Hiragana only</option>
-                  <option value="katakana">Katakana only</option>
-                  <option value="kanji">Kanji only</option>
-                  <option value="kana">Kana (Hira/Kata)</option>
+                  <option value="hiragana">ひらがなだけ</option>
+                  <option value="katakana">カタカナだけ</option>
+                  <option value="kanji">漢字だけ</option>
+                  <option value="kana">ひらがな・カタカナ</option>
                 </select>
-                <label class="muted small"><input type="checkbox" id="presetInvert"> Invert</label>
+                <label class="muted small"><input type="checkbox" id="presetInvert"> 一致しない語を残す</label>
                 <button id="btnPreset" class="btn" title="プリセットパターンでフィルタ">形式で抽出</button>
               </div>
 
               <!-- Scripts / Unicode -->
               <div class="inline">
-                <input id="scriptName" class="input" placeholder="Script (e.g. Hiragana)" style="width: 140px;" />
-                <button id="btnScript" class="btn" title="Unicode Scriptでフィルタ">Script</button>
-                <input id="uniProp" class="input" placeholder="Prop (e.g. Number)" style="width: 140px;" />
-                <button id="btnUniProp" class="btn" title="Unicode Propertyでフィルタ">Prop</button>
+                <input id="scriptName" class="input" placeholder="例　Hiragana" style="width: 140px;" />
+                <button id="btnScript" class="btn" title="Unicode Scriptでフィルタ">文字体系で抽出</button>
+                <input id="uniProp" class="input" placeholder="例　Number" style="width: 140px;" />
+                <button id="btnUniProp" class="btn" title="Unicode Propertyでフィルタ">文字の性質で抽出</button>
               </div>
 
               <!-- Normalized Compare -->
@@ -291,34 +296,34 @@
                 <button id="btnSubseq" class="btn" title="部分列(飛び飛び可)でフィルタ">飛び飛びで一致</button>
               </div>
 
-              <!-- CharAt -->
+              <p class="muted">位置で抽出する場合は先頭を0番と数えます。例　0 と「夕」で夕空が残ります。</p>
               <div class="inline">
-                <input id="charAtIdx" type="number" class="input tight" value="0" title="Index" style="width: 50px;" />
-                <input id="charAtChar" class="input tight" placeholder="Char" style="width: 50px;" />
+                <input id="charAtIdx" type="number" class="input tight" value="0" title="先頭は0番" style="width: 50px;" />
+                <input id="charAtChar" class="input tight" placeholder="文字" style="width: 50px;" />
                 <button id="btnCharAt" class="btn" title="指定位置の文字でフィルタ">位置で抽出</button>
               </div>
 
               <!-- Jaccard / Hamming -->
               <div class="inline">
                 <input id="fuzzyTarget" class="input" placeholder="比較する語" />
-                <button id="btnNgramJac" class="btn" title="N-gram Jaccard (n=2, min=0.5)">Jaccard</button>
-                <button id="btnHamming" class="btn" title="Hamming Distance (max=1)">Hamming</button>
+                <button id="btnNgramJac" class="btn" title="N-gram Jaccard (n=2, min=0.5)">連続2文字の共通度で抽出</button>
+                <button id="btnHamming" class="btn" title="Hamming Distance (max=1)">違いが1文字以内の語</button>
               </div>
             </div>
 
             <div class="op-group">
               <h4>類似度フィルタ</h4>
-              <p class="muted small" style="margin: 4px 0 8px;">ターゲット文字列に近い単語（編集距離・類似度）を抽出します。</p>
+              <p class="muted small" style="margin: 4px 0 8px;">比較する語に近い単語（編集距離・類似度）を抽出します。</p>
               <select id="selSrcSimilarity" class="input" title="入力とするリストを選択"></select>
               <div class="inline">
                 <select id="selSimilarityMetric" class="input" title="計算アルゴリズム" style="width: 140px;">
-                  <option value="levenshtein">Levenshtein</option>
+                  <option value="levenshtein">編集距離（挿入・削除・置換）</option>
                   <option value="damerau">Damerau-Levenshtein</option>
                   <option value="jaro-winkler">Jaro-Winkler</option>
                   <option value="dice">Sørensen–Dice</option>
                 </select>
-                <input id="similarityTarget" class="input" placeholder="ターゲット文字列" title="比較対象の単語" />
-                <label class="muted small">dist <input id="similarityDist" type="number" min="0" step="0.1"
+                <input id="similarityTarget" class="input" placeholder="比較する語" title="比較対象の単語" />
+                <label class="muted small">最大距離 <input id="similarityDist" type="number" min="0" step="0.1"
                     class="input tight" value="2" title="許容する最大距離 (Dice/Jaroは0~1)"></label>
                 <button id="btnSimilarity" class="btn" title="類似度フィルタを実行します">抽出</button>
               </div>
@@ -343,8 +348,8 @@
                 <button id="btnSortDesc" class="btn" title="単語を辞書順（降順）に並べます">降順ソート</button>
               </div>
               <div class="inline">
-                <input id="replaceFrom" class="input" placeholder="置換 from" title="置換される文字列" />
-                <input id="replaceTo" class="input" placeholder="to" title="置換後の文字列" />
+                <input id="replaceFrom" class="input" placeholder="置き換える文字" title="置換される文字列" />
+                <input id="replaceTo" class="input" placeholder="変更後の文字" title="置換後の文字列" />
                 <button id="btnReplace" class="btn" title="文字列置換を実行します">置換</button>
               </div>
             </div>
@@ -358,7 +363,7 @@
                   をひらがな化</label>
               </div>
               <div class="inline">
-                <label class="muted small">n <input id="ngramN" type="number" min="1" class="input tight" value="2"
+                <label class="muted small">長さ <input id="ngramN" type="number" min="1" class="input tight" value="2"
                     title="切り出す文字数"></label>
                 <button id="btnNgram" class="btn" title="N-gram抽出を実行します">抽出</button>
               </div>
@@ -373,9 +378,9 @@
                   をひらがな化</label>
               </div>
               <div class="inline">
-                <label class="muted small">count <input id="sampleCount" type="number" min="1" class="input tight"
+                <label class="muted small">件数 <input id="sampleCount" type="number" min="1" class="input tight"
                     value="20" title="抽出数"></label>
-                <input id="sampleSeed" class="input" placeholder="seed（任意）" title="乱数シード（固定すると再現性が出ます）" />
+                <input id="sampleSeed" class="input" placeholder="乱数の種（任意）" title="乱数シード（固定すると再現性が出ます）" />
                 <button id="btnSample" class="btn" title="ランダムサンプリングを実行します">抽出</button>
               </div>
             </div>
@@ -391,17 +396,17 @@
             <button data-format="csv">CSV</button>
             <button class="primary" data-format="json">JSON</button>
           </div>
-          <p class="muted">全件を表示順に保存します。名前と単語をそのまま読み戻すには JSON を選んでください。</p>
+          <p class="muted">TXT は1行に1語、CSV は表計算用。JSON はリスト名と全件を「入力」の「JSON・TXT ファイルを開く」で戻せます。工房の作業は「保存・開く」で別に保存します。</p>
         </section>
       </aside>
       <main>
         <div class="row"><h2>単語リスト <span id="bagCount">0</span></h2>
           <button id="btnApplyAll" disabled>すべて再計算</button>
         </div>
-        <p class="muted">ページを閉じる前に、必要なリストを保存してください。</p>
+        <p class="muted">リスト名を押すと中身が開きます。「全件編集」→「編集を適用」で変更し、「すべて再計算」で加工結果を更新できます。作問に使うときは「工房に送る」を押します。</p>
         <section id="empty" class="card">
           <h2>2つのリストを比べる</h2>
-          <p>同じ語を探すには「加工・比較」で積集合を選びます。</p>
+          <p>同じ語を探すには「加工・比較」の「集合演算」で「積集合 A ∩ B」を押します。</p>
           <div class="example">
             <div><strong>A</strong><span>青空</span><b>夕空</b><span>星空</span></div>
             <div><strong>B</strong><span>夕焼け</span><b>夕空</b><span>夕立</span></div>
@@ -456,8 +461,10 @@
       </nav>
       <details class="file-menu"><summary>保存・開く</summary>
         <div class="menu-body">
+          <small>工房を同じブラウザーに1件保存</small>
           <button id="saveLocal">この端末に保存</button>
           <button id="openLocal">端末の保存を開く</button>
+          <small>編集を続けるためのファイル。問題の配布は「出題」から。</small>
           <button id="saveWork">プロジェクトを書き出す</button>
           <button id="openWork">プロジェクトを開く</button>
           <input hidden type="file" id="workFile" accept=".json">
@@ -466,6 +473,7 @@
     </div>
     <main class="studio-main">
       <div id="flash" role="status" hidden></div>
+      <section class="guide" id="workGuide" aria-label="この画面の使い方"></section>
       <div id="bench"></div>
     </main>
   </div>

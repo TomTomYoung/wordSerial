@@ -1,3 +1,4 @@
+import { pairInfo } from './pair-design.js';
 import { exampleOf, mixed } from './composition.js';
 import { operations } from './graph.js';
 import { choices, portLabel, rowText, contracts } from './inverse.js';
@@ -14,12 +15,16 @@ const ink = '#173938',
     orange = '#f9ca65',
     muted = '#456560';
 export function describe(p) {
+    const pair = pairInfo(p);
+    if (pair) return ['消した位置で読む2文字',
+        'AとBから1語ずつ選び、「'+pair.d.key+'」を消します。左から何番目で消したかを数え、その番号を下の「読む語」に使います。A、Bの順で1文字ずつ取ると何になりますか。',
+        ['消す前の語に左から番号を書いてみよう。','手がかりに合う組だけを残し、それぞれの読む語に番号を当てはめよう。']];
     const example = mixed[exampleOf(p)];
     if (example) return [example.title, example.question, example.hints];
     switch (p.kind) {
         case 'graph':
             return [
-                '札から合言葉を探す',
+                '候補から合言葉を探す',
                 '各素材の候補から一組ずつ選ぶ。すべての工程が成立し、手がかりと一致するとき、' +
                     portLabel(p.query) +
                     ' は何になる？　数え方は「' +
@@ -30,15 +35,15 @@ export function describe(p) {
         case 'trace':
             return [
                 '消えた場所に残るもの',
-                '左札では、どの行も同じ一' +
+                '「消す前の語」から、どの行も同じ一' +
                     p.unit +
-                    'が一つ消えた。その場所と同じ位置、または左右を反転した位置から、右札を一' +
+                    'が一つ消えた。消えた場所が左から何番目か数えよう。「読む語」の左端か右端から同じ番号の一' +
                     p.unit +
                     'ずつ拾おう。全行を同じ規則で上から読む。' +
                     (p.unit === '拍' ? ' 小さい「ゃゅょ」などは直前のかなとまとめる。' : ''),
                 [
                     '消える前と後を比べてみよう。',
-                    '左札で消えた位置を数え、見本で右札をどちらから数えるか確かめよう。',
+                    '「消す前の語」と「残った語」を比べよう。見本で「読む語」をどちらから数えるか確かめよう。',
                 ],
             ];
         case 'window':
@@ -101,6 +106,7 @@ export function describe(p) {
 export function sheet(p, custom = {}, solution = null) {
     const [title, question] = describe(p);
     const example = exampleOf(p);
+    const pair = pairInfo(p);
     const w = 536,
         x = 22,
         width = w - x * 2;
@@ -211,8 +217,18 @@ export function sheet(p, custom = {}, solution = null) {
     y += 6;
     switch (p.kind) {
         case 'graph':
+            if (pair) {
+                for (const [i,k] of ['left','right'].entries()) {
+                    tag((i ? 'B' : 'A') + '　次から1語選ぶ');
+                    para(pair.d[k].split('\n').join('　／　'), 20, ink, 650);
+                    para('読む語　「'+(i ? pair.d.second : pair.d.first)+'」の'+pair.directions[i]+'から数える',17,teal);
+                }
+                if (pair.clues.length) tag('手がかり');
+                pair.clues.forEach(c=>para('●  '+c,16,ink,650));
+                break;
+            }
             if (example === 'tide') {
-                tag('浜辺で拾った札　／　上から順に');
+                tag('浜辺で見つけた言葉　／　上から順に');
                 for (const row of ['あ※さひ', '※いるか', 'なぎ※さ']) {
                     for (const [j, c] of [...row].entries()) {
                         const left = 80 + j * 96;
@@ -233,7 +249,7 @@ export function sheet(p, custom = {}, solution = null) {
                 break;
             }
             if (example === 'lantern') {
-                tag('駅札');
+                tag('駅名と文字');
                 table(['駅', '初回', '2回目'], [['港', 'あ', 'か'], ['灯', 'た', '—'], ['森', 'り', '—']]);
                 tag('機械の見本');
                 para('たたみ　→　み', 23, teal, 700);
@@ -265,7 +281,7 @@ export function sheet(p, custom = {}, solution = null) {
             break;
         case 'trace':
             table(
-                ['左札', '残った語', '右札'],
+                ['消す前の語', '残った語', '読む語'],
                 p.rows.map(([a, b, c]) => [a, b || '∅', c]),
             );
             if (solution)
@@ -380,7 +396,7 @@ export function sheet(p, custom = {}, solution = null) {
             break;
         }
     }
-    if (!example && p.clues.length) {
+    if (!pair && !example && p.clues.length) {
         tag('手がかり');
         for (const c of p.clues) {
             const label = c.label ?? (portLabel(c.ref) + ' は「' + rowText(c.rows) + '」');
