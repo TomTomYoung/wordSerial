@@ -695,8 +695,54 @@
     padding: 12px;
     background: white;
 }
-#studio .build-intro details p {
-    margin-top: 8px;
+#studio .guide-tasks {
+    display: grid;
+    margin-top: 10px;
+}
+#studio .guide-tasks > div {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 10px 0;
+    border-top: 1px solid var(--rule);
+}
+#studio .guide-tasks p {
+    margin: 0 auto 0 0;
+    flex: 1 1 250px;
+}
+#studio .guide-tasks a {
+    color: var(--accent);
+}
+#studio #modelInfo {
+    font-size: .88rem;
+    color: var(--muted);
+}
+#studio #modelInfo b {
+    color: var(--ink);
+    white-space: nowrap;
+}
+#studio .difficulty {
+    padding: 10px 14px;
+    border-radius: 9px;
+    background: var(--pale);
+}
+#studio #candidateHelp > span {
+    font-variant-numeric: tabular-nums;
+}
+#studio #candidateHelp button:last-child {
+    margin-left: auto;
+}
+@media (max-width: 600px) {
+    #studio .guide-tasks p {
+        flex-basis: 100%;
+    }
+    #studio #candidateHelp > span {
+        flex-basis: 100%;
+    }
+    #studio #candidateHelp button {
+        min-height: 38px;
+    }
 }
 #studio .build-intro summary,
 #studio .format-example summary {
@@ -836,6 +882,15 @@
     #studio #candidateNav .pager input {
         width: 48px;
     }
+    #studio .format-panel {
+        gap: 5px;
+    }
+    #studio .build-grid #conditions {
+        padding-top: 10px;
+    }
+    #studio .build-grid .search-tools {
+        margin-bottom: -4px;
+    }
 }
 
 #studio .inverse-switch {
@@ -945,6 +1000,7 @@
 
 /* Author's replay, kept separate from the handout and its answer key. */
 #studio .reasoning { margin-block: 18px; scroll-margin-top: 16px; }
+#studio #reasoning:focus-within { min-height: calc(100svh - 32px); }
 #studio .reasoning :is(.replay,.trials,.trial-results,.deduction,.session,.burden,.obstacle) {
     display: grid;
     grid-template-columns: minmax(0,1fr);

@@ -1,5 +1,5 @@
-import { examples, showGuide, pointTo } from './guide.js';
-import { mountReasoning } from './reasoning-panel.js';
+import { examples, showGuide, updateGuide, pointTo } from './guide.js';
+import { mountDifficulty, mountReasoning } from './reasoning-panel.js';
 import { expandPuzzle, asDesign, combine, mixed } from './composition.js';
 import { createSearchWorker } from './worker-client.js';
 import { REG } from '../domain/models/registry.js';
@@ -111,6 +111,11 @@ function feed(values) {
 function clearText() {
     Object.assign(p, { title: '', intro: '', next: '', hints: '' });
 }
+function openSection(dest, selector) {
+    if (page !== dest) go(dest, false);
+    $('#workGuide details').open = false;
+    pointTo($(selector));
+}
 function go(dest, scroll = true) {
     disposePanel?.();
     disposePanel = null;
@@ -119,7 +124,7 @@ function go(dest, scroll = true) {
     for (const el of document.querySelectorAll('#studio-nav button'))
         el.setAttribute('aria-pressed', String(el.dataset.page === dest));
     const ctx = { p, host, $, go, flash, safe, feed, save };
-    showGuide(ctx, dest, !!batch);
+    showGuide({ ...ctx, openSection }, dest, !!batch);
     if (dest === 'graph') disposePanel = graphPanel(ctx);
     else if (dest === 'bank') materials(ctx);
     else if (dest === 'build') editor();
@@ -146,6 +151,7 @@ function launch(keep = false) {
         } else reset();
         if (page === 'build') refreshPreview(error);
         else if (['check', 'play'].includes(page)) go(page, false);
+        else updateGuide($, p, !!batch);
         if (error) flash(error, true);
         else if (page === 'build' && !keep)
             $('#candidatePanel').scrollIntoView({ block: 'nearest' });
@@ -199,18 +205,19 @@ function editor() {
     host.innerHTML =
         '<div class="split build-grid"><section class="box format-panel">' +
         '<div class="panel-label"><small>選択欄</small><label for="kind">仕掛けを選ぶ</label></div>' +
-        '<select id="kind" aria-describedby="kindHelp">' +
+        '<select id="kind" aria-describedby="kindHelp modelInfo">' +
         Object.entries(catalog)
             .map(
                 ([k, [name]]) =>
                     '<option value="' + k + '" ' + (k === kind ? 'selected' : '') + '>' + name + '</option>',
             )
             .join('') +
-        '</select><p class="sub" id="kindHelp">文字を消す、紙を折るなど、解き方を選ぶと候補が出ます。</p>' +
+        '</select><div id="modelInfo"><span>対応モデル</span> <b>' + level + '</b> <small>（分類番号）</small></div>' +
+        '<p class="sub" id="kindHelp">形式を選ぶと作例が切り替わります。</p>' +
         '<details class="format-example"><summary>「' + catalog[kind][0] + '」の仕組みと入力例</summary>' +
         '<div class="field-example"><p>' + blurb + '</p><p>' + examples[kind] + '</p>' +
         (kind === 'trace' ? '<div class="guide-links"><button data-locate="cond-seeds">消す前の語の欄へ</button><button data-locate="cond-pool">読む語の候補の欄へ</button></div>' : '') +
-        '<small>対応モデル ' + level + '（仕掛けの分類）</small></div></details></section>' +
+        '</div></details></section>' +
         '<section class="box" id="candidatePanel" aria-labelledby="candidateTitle">' +
         '<div class="spread"><div class="panel-label"><small>結果パネル</small><h2 id="candidateTitle">作問候補</h2></div>' +
         '<div id="candidateNav"></div></div>' +
@@ -247,7 +254,7 @@ function editor() {
         (p.draft.byNodes ? 'checked' : '') +
         '>汎用ノードで作問・検証</label><small class="help">オンにすると、文字を消す・拾うなどの工程に分けて同じ形式を組み立てます。初めはオフで試せます。</small></div></section>' +
         '<section id="results" aria-label="候補の詳しい解き方"></section></div>';
-    $('#inspect').onclick = () => go('check');
+    $('#inspect').onclick = () => openSection('check', '#cluePanel');
     $('#kind').onchange = (e) => switchKind(e.target.value);
     $('#byNodes').onchange = (e) => {
         reset();
@@ -373,6 +380,9 @@ function answerBoard() {
     );
 }
 function refreshPreview(error) {
+    disposePanel?.();
+    disposePanel = null;
+    updateGuide($, p, !!batch);
     $('#search').textContent = worker ? '探索を中止' : '候補を探す';
     $('#inspect').disabled = !batch;
     const box = $('#results');
@@ -390,8 +400,11 @@ function refreshPreview(error) {
         esc(proof.answers.slice(0, 4).join(' ／ ') || 'なし') +
         (proof.answers.length > 4 ? ' …' : '') +
         '</strong></div>' + badge() + '</div>';
-    help.innerHTML = '<span>検査ボタンで別解を調べます。</span>' +
+    help.innerHTML = '<span>推定難度　<b id="candidateScore" role="status">評価中…</b></span>' +
+        '<button class="jump" id="openReasoning">推論と難度を見る</button>' +
         '<button class="jump" data-locate="results">解き方へ ↓</button>';
+    $('#openReasoning').onclick = () => openSection('check', '#reasoning');
+    disposePanel = mountDifficulty($('#candidateScore'), p, publicSheet());
     box.innerHTML =
         '<div class="box controls"><h2>候補 ' + (p.chosen + 1) + ' の解き方</h2>' +
         answerBoard() +
@@ -506,7 +519,7 @@ function audit() {
         '<div class="page-title"><h1>検証</h1>' +
         pages() +
         '</div><div class="split">' +
-        '<section class="box controls"><div class="spread"><h2>公開する手がかり</h2>' +
+        '<section class="box controls" id="cluePanel"><div class="spread"><h2>公開する手がかり</h2>' +
         badge() +
         '</div>' +
         (p.draft.kind === 'trace' ? '<p class="field-example">「見本」は解く人に渡す短い例です。初期例では見本を外すと、左から読む「ほたる」と右から読む「こたつ」が両方残ります。</p>' : '') +
@@ -542,10 +555,10 @@ function audit() {
         '>余分な条件を順に外す</button><button id="minimum" ' +
         (proof.unique ? '' : 'disabled') +
         '>必要な手がかりの最少数を探す</button></div>' +
-        '<p class="sub">「順に外す」は一つずつ外して試します。「最少数」は選択中の手がかりの組み合わせを調べます。</p>' +
-        '<button id="toReasoning">推論と難度・試遊　↓</button>' +
+        '<p class="sub">上の「余分な条件を順に外す」ボタンは一つずつ外して試します。「必要な手がかりの最少数を探す」ボタンは選択中の手がかりの組み合わせを調べます。</p>' +
+        '<button id="toReasoning">推論と難度を見る ↓</button>' +
         '<button class="major" id="toPlay">公開面を確認する　→</button></section>' +
-        '<section class="box controls"><div class="spread"><h2>解き直した結果</h2><span class="tag">' +
+        '<section class="box controls" id="answerPanel"><div class="spread"><h2>解き直した結果</h2><span class="tag">' +
         space.matches.length +
         (space.stopped ? '以上' : '') +
         ' → ' +
@@ -576,12 +589,13 @@ function audit() {
         (proof.matches.length > 40 ? '<small>先頭40件の経路を表示</small>' : '') +
         answerBoard() +
         '</section></div>' +
-        '<section class="box controls reasoning" id="reasoning"></section>' +
+        '<section class="box controls reasoning" id="reasoning" aria-label="推論と難度"></section>' +
         rankingPanel();
     disposePanel = mountReasoning($('#reasoning'), {
         p, puzzle: publicSheet(), answer: proof.unique ? proof.answers[0] : null, save,
+        backToCandidate: () => openSection('build', '#candidatePanel'),
     });
-    $('#toReasoning').onclick = () => $('#reasoning').scrollIntoView({ block: 'start' });
+    $('#toReasoning').onclick = () => openSection('check', '#reasoning');
     wirePages();
     wireRanking();
     const update = (ids) => {

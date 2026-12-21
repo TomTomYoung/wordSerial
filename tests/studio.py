@@ -43,17 +43,45 @@ with sync_playwright() as pw:
     assert panel.get_by_role('button',name='別解・手がかりを検査',exact=True).count()==1
     assert page.get_by_role('button',name='候補を探す',exact=True).count()==1
     assert not page.locator('#workGuide [data-locate]').count()
+    assert '検査ボタン' not in page.inner_text('#candidatePanel')
+    assert page.is_visible('#modelInfo') and not page.locator('.format-example[open]').count()
+    text('#modelInfo','Lv.1–6・11・19')
+    text('#candidateScore','/ 8 点')
     for w in [1280,1046,820,768,390,375,320]:
         page.set_viewport_size({'width':w,'height':800})
         assert page.evaluate("""() => {
             const rect = q => document.querySelector(q).getBoundingClientRect()
             const kind = rect('#kind'), panel = rect('#candidatePanel')
+            const model = rect('#modelInfo'), score = rect('#candidateScore'), report = rect('#openReasoning')
             const answer = rect('.answer-bar'), inspect = rect('#inspect'), search = rect('#search')
             const ordered = innerWidth > 800 ? kind.right <= panel.left : kind.bottom <= panel.top
             return ordered && kind.top >= 0 && panel.bottom <= search.top && search.bottom <= innerHeight
+                && kind.bottom <= model.top && model.top < kind.bottom + 18 && model.bottom <= innerHeight
+                && score.top >= inspect.bottom && score.bottom <= panel.bottom && report.bottom <= panel.bottom
                 && inspect.top >= panel.top && inspect.bottom <= panel.bottom
                 && inspect.top <= answer.bottom + 16 && document.documentElement.scrollWidth <= innerWidth
         }"""), w
+    for width in [1046,375]:
+        page.set_viewport_size({'width':width,'height':800})
+        score = page.inner_text('#candidateScore')
+        click('#openReasoning')
+        text('#reportScore',score)
+        assert page.evaluate("document.activeElement.id === 'reasoning'")
+        assert 0 <= page.locator('#reasoning').bounding_box()['y'] < 40
+        click('#backToCandidate')
+        text('#candidateScore',score)
+        click('#workGuide summary')
+        text('#guideModel','Lv.1–6・11・19')
+        click('#guideReady [data-focus="#reasoning"]')
+        text('#reportScore',score)
+        click('#backToCandidate')
+        for target in ['#words','#template','#paper','#cluePanel','#kind','.file-menu summary']:
+            click('#workGuide summary')
+            click(f'#workGuide [data-focus="{target}"]')
+            assert page.evaluate('s=>document.activeElement===document.querySelector(s)',target),target
+            assert 0 <= page.locator(target).bounding_box()['y'] < 800
+        assert page.is_visible('#saveLocal')
+        click('.file-menu summary')
     page.set_viewport_size({'width':375,'height':800})
     click('#candidateHelp [data-locate=results]')
     assert 0 <= page.locator('#results h2').first.bounding_box()['y'] < 100
@@ -64,6 +92,10 @@ with sync_playwright() as pw:
     }""")
     page.fill('#cond-other','')
     assert page.is_disabled('#inspect') and not page.locator('.answer-bar').count()
+    assert not page.locator('#candidateScore, #openReasoning').count()
+    click('#workGuide summary')
+    assert page.is_hidden('#guideReady') and page.is_visible('#guidePending')
+    click('#guidePending button')
     assert not page.locator('#issue').count()
     click('#search')
     text('.answer-bar','ほたる')
@@ -93,11 +125,19 @@ with sync_playwright() as pw:
     text('#results','こたつ')
     click('#next')
     text('.trace-board','わ')
+    click('#openReasoning')
+    assert page.input_value('#candidate')=='2'
+    click('#backToCandidate')
+    assert page.input_value('#candidate')=='2'
     click('#inspect')
     assert page.input_value('#candidate')=='2'
     assert page.locator('#studio-nav [data-page=check]').get_attribute('aria-pressed')=='true'
     click('[data-clue="0"]')
     text('.paths','こたつ')
+    text('#reportScore','保留')
+    click('#backToCandidate')
+    text('#candidateScore','保留')
+    click('#inspect')
     click('#toPlay')
     assert page.is_disabled('#htmlOut')
     click('#backCheck')
@@ -147,6 +187,10 @@ with sync_playwright() as pw:
         print(k,page.inner_text('.answer-bar'),flush=True)
         text('.answer-bar',answer)
         if k=='window':
+            text('#modelInfo','Lv.12・13・23')
+            click('#workGuide summary')
+            text('#guideModel','四季の回転窓')
+            click('#workGuide summary')
             text('.pager','896')
             click('#inspect')
             click('[data-clue="0"]')
