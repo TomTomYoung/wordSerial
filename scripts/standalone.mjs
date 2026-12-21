@@ -93,7 +93,7 @@ html = html
     .replace(
         '<script src="assets/js/app.js" type="module"></script>',
         () =>
-            '<script type="module">\nif(!location.hash) history.replaceState(null,"","#studio");\n' +
+            '<script type="module">\n' +
             code.replace(/<\/script/gi, '<\\/script') +
             '\n</script>',
     );

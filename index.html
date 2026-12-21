@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Word Serial Lab｜単語の加工と謎解き工房</title>
+  <title>Word Serial｜謎解き工房</title>
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/studio.css">
 </head>
 <body>
-  <div class="app">
+  <div class="app" hidden>
     <header>
       <svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true">
         <rect width="42" height="42" rx="11" fill="#086556"/>
@@ -16,13 +16,13 @@
         <circle cx="31" cy="13" r="2.5" fill="#ffd08b"/><circle cx="11" cy="29" r="2.5" fill="#ffd08b"/>
       </svg>
       <div><h1>Word Serial Lab</h1><p class="muted">単語リストの整理・比較</p></div>
-      <a class="to-studio" href="#studio">謎解き工房を開く　↗</a>
+      <a class="to-studio" href="#studio">謎解き工房に戻る</a>
       <div class="history-actions">
         <button id="btnUndo" disabled>元に戻す</button>
         <button id="btnRedo" disabled>やり直す</button>
       </div>
     </header>
-    <div id="notice" role="status">単語を比べるなら「例の2リストで始める」。問題を作るなら「謎解き工房を開く」。どちらも入力なしで試せます。</div>
+    <div id="notice" role="status">単語加工で作ったリストは、リスト名を開いて「工房に送る」で作問に使えます。</div>
     <div class="layout">
       <aside class="sidebar card" id="controls">
         <nav class="tabs" aria-label="作業">
@@ -448,16 +448,16 @@
       </div>
     </details>
   </template>
-  <div id="studio" hidden>
+  <div id="studio">
     <div class="studio-bar">
       <div class="brand"><span class="mark"><i></i><i></i><i></i></span>Word Serial <span>謎解き工房</span></div>
       <nav id="studio-nav" aria-label="謎解き工房">
-        <button data-page="bank">素材庫</button>
-        <a href="#controls">単語加工</a>
-        <button data-page="graph">ノード設計</button>
         <button data-page="build">作問</button>
         <button data-page="check">検証</button>
         <button data-page="play">出題</button>
+        <button data-page="graph">ノード設計</button>
+        <button data-page="bank">素材庫</button>
+        <a href="#controls">単語加工</a>
       </nav>
       <details class="file-menu"><summary>保存・開く</summary>
         <div class="menu-body">

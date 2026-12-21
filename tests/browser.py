@@ -22,7 +22,7 @@ with sync_playwright() as pw:
         page=b.new_page(viewport={'width':width,'height':780},has_touch=True,device_scale_factor=2)
         page.on('pageerror',lambda err:errors.append(str(err)))
         page.set_default_timeout(3500)
-        page.goto(url)
+        page.goto(url+'#controls')
         page.wait_for_selector('#btnLoad:enabled')
         click, fill, select = page.click, page.fill, page.select_option
         def add(name, words):
