@@ -1,4 +1,4 @@
-import { examples, showGuide, updateGuide, pointTo } from './guide.js';
+import { workflow, instructions, examples, showGuide, updateGuide, pointTo } from './guide.js';
 import { mountDifficulty, mountReasoning } from './reasoning-panel.js';
 import { expandPuzzle, asDesign, combine, mixed } from './composition.js';
 import { createSearchWorker } from './worker-client.js';
@@ -193,9 +193,17 @@ function field(key, title, value, rows, help) {
         '</label>'
     );
 }
+function listPicker(title) {
+    return '<details class="from-bank wide"><summary>リストから候補を入れる</summary>' +
+        '<p class="sub">選ぶと、上の「' + esc(title) + '」欄をリストの語で置き換えます。作例のまま試す場合は選択不要です。</p>' +
+        '<p class="sub">一覧には、画面上部の「単語加工」で作ったリストと「素材庫」に取り込んだ語が表示されます。</p>' +
+        '<select aria-label="素材を選ぶ" id="useList">' + bagChoices() +
+        (p.wordlist ? '<option value="bank">素材庫　' + esc(p.origin) + '</option>' : '') +
+        '</select></details>';
+}
 function editor() {
     const kind = p.draft.kind,
-        [, level, blurb, fields] = catalog[kind];
+        [name, level, , fields] = catalog[kind];
     const extra = {
         sound: '出題する語を素材に、指定した拍で答えを作ります。同じ語は一度だけ使います。',
         ledger: '指定した印の並びが得られる所属を探します。',
@@ -213,10 +221,19 @@ function editor() {
             )
             .join('') +
         '</select><div id="modelInfo"><span>対応モデル</span> <b>' + level + '</b> <small>（分類番号）</small></div>' +
-        '<p class="sub" id="kindHelp">形式を選ぶと作例が切り替わります。</p>' +
-        '<details class="format-example"><summary>「' + catalog[kind][0] + '」の仕組みと入力例</summary>' +
-        '<div class="field-example"><p>' + blurb + '</p><p>' + examples[kind] + '</p>' +
-        (kind === 'trace' ? '<div class="guide-links"><button data-locate="cond-seeds">消す前の語の欄へ</button><button data-locate="cond-pool">読む語の候補の欄へ</button></div>' : '') +
+        '<details class="format-usage"><summary>操作方法</summary>' +
+        '<div class="guide"><p>作例の入力は済んでいます。自分で作るときは、下の「条件を編集」パネルを使います。</p>' +
+        '<ol><li><b>用意する</b><p>' + esc(instructions[kind][0]) + '</p></li>' +
+        '<li><b>決める</b><p>' + esc(instructions[kind][1]) + '</p></li>' +
+        '<li><b>作成する</b><p>「条件を編集」パネル上部の「候補を探す」ボタンを押します。「作問候補」パネルに「' +
+        esc(name) + '」の問題案が出ます。</p></li></ol>' +
+        '<div class="guide-links">' +
+        fields.slice(0, kind === 'trace' ? 2 : 1).map(([key, title]) =>
+            '<button data-locate="cond-' + key + '">「' + esc(title.split('　')[0]) + '」欄へ移動 ↓</button>').join('') +
+        '</div></div></details>' +
+        '<details class="format-example"><summary>作問のメカニズム</summary>' +
+        '<div class="field-example"><b>「' + esc(name) + '」の初期例</b>' +
+        examples[kind].map(paragraph => '<p>' + esc(paragraph) + '</p>').join('') +
         '</div></details></section>' +
         '<section class="box" id="candidatePanel" aria-labelledby="candidateTitle">' +
         '<div class="spread"><div class="panel-label"><small>結果パネル</small><h2 id="candidateTitle">作問候補</h2></div>' +
@@ -227,27 +244,24 @@ function editor() {
         '<section class="box controls" id="conditions" aria-labelledby="conditionsTitle">' +
         '<div class="spread search-tools"><h2 id="conditionsTitle">条件を編集</h2>' +
         '<button class="major" id="search" aria-controls="candidatePanel results">候補を探す</button></div>' +
-        '<p class="sub">入力を変えたら「候補を探す」ボタンで結果を更新します。</p>' +
-        (p.draft.byNodes && extra[kind]
-            ? field('nodeGoal', '作りたい答え（任意）', p.draft.nodeGoal || '', null, extra[kind])
-            : '') +
+        '<div class="condition-intro"><p id="kindHelp">' + esc(workflow[kind]) + '</p>' +
+        '<p class="sub">作例は入力済みです。変更後は上の「候補を探す」ボタンを押します。</p></div>' +
         '<div class="settings">' +
         fields
             .map(
-                ([k, t, , r, h]) =>
+                ([k, t, , r, h, group]) =>
+                    (group ? '<h3 class="wide">' + esc(group) + '</h3>' : '') +
                     '<div class="' +
                     (!r || Array.isArray(r) ? 'short' : 'wide') +
                     '">' +
                     field(k, t, p.draft[k], r, h) +
-                    '</div>',
+                    '</div>' +
+                    (k === bankKey ? listPicker(t.split('　')[0]) : ''),
             )
             .join('') +
         '</div>' +
-        (bankKey
-            ? '<details class="from-bank"><summary>リストから候補を入れる</summary><p class="sub">今の候補欄を選んだリストで置き換えます。空の場合は「単語加工」や「素材庫」で語を用意してください。</p><select aria-label="素材を選ぶ" id="useList">' +
-              bagChoices() +
-              (p.wordlist ? '<option value="bank">素材庫　' + esc(p.origin) + '</option>' : '') +
-              '</select></details>'
+        (p.draft.byNodes && extra[kind]
+            ? field('nodeGoal', '作りたい答え（任意）', p.draft.nodeGoal || '', null, extra[kind])
             : '') +
         '<button id="resetKind">作例に戻す</button>' +
         '<div><label class="inverse-switch"><input type="checkbox" id="byNodes" ' +

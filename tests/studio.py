@@ -26,6 +26,23 @@ with sync_playwright() as pw:
         page.click(q)
     def text(q, phrase):
         page.wait_for_function("([q,s])=>document.querySelector(q)?.innerText.includes(s)",arg=[q,phrase])
+    def check_help():
+        summary = page.inner_text('#kindHelp')
+        assert summary.index('用意') < summary.index('決めて') < summary.index('作成します')
+        assert page.inner_text('.format-usage summary') == '操作方法'
+        assert page.inner_text('.format-example summary') == '作問のメカニズム'
+        click('.format-usage summary')
+        assert page.locator('.format-usage li b').all_inner_texts() == ['用意する','決める','作成する']
+        assert '「候補を探す」ボタン' in page.inner_text('.format-usage')
+        assert 'ほうこ' not in page.inner_text('.format-usage')
+        click('.format-usage summary')
+        click('.format-example summary')
+        assert '工房は' in page.inner_text('.format-example')
+        assert not page.locator('.format-example :is(button,select,input,textarea)').count()
+        if page.input_value('#kind')=='trace':
+            for word in ['ほたる','ほうこ','ふたば','つくる','こたつ']:
+                assert word in page.inner_text('.format-example')
+        click('.format-example summary')
     def download(q):
         with page.expect_download() as saved:
             click(q)
@@ -47,8 +64,15 @@ with sync_playwright() as pw:
     assert page.is_visible('#modelInfo') and not page.locator('.format-example[open]').count()
     text('#modelInfo','Lv.1–6・11・19')
     text('#candidateScore','/ 8 点')
+    check_help()
+    page.evaluate('scrollTo(0,0)')
     for w in [1280,1046,820,768,390,375,320]:
         page.set_viewport_size({'width':w,'height':800})
+        assert page.evaluate("""() => {
+            const boxes = ['#cond-seeds','#cond-pool','.from-bank','#cond-key','#cond-target']
+                .map(q=>document.querySelector(q).getBoundingClientRect())
+            return boxes.every((box,i)=>!i || boxes[i-1].bottom <= box.top)
+        }"""),w
         assert page.evaluate("""() => {
             const rect = q => document.querySelector(q).getBoundingClientRect()
             const kind = rect('#kind'), panel = rect('#candidatePanel')
@@ -83,6 +107,11 @@ with sync_playwright() as pw:
         assert page.is_visible('#saveLocal')
         click('.file-menu summary')
     page.set_viewport_size({'width':375,'height':800})
+    click('.format-usage summary')
+    for name in ['cond-seeds','cond-pool']:
+        click(f'.format-usage [data-locate="{name}"]')
+        assert page.evaluate('document.activeElement.id')==name
+    click('.format-usage summary')
     click('#candidateHelp [data-locate=results]')
     assert 0 <= page.locator('#results h2').first.bounding_box()['y'] < 100
     click('.word-source [data-word="ほうこ"]')
@@ -186,6 +215,7 @@ with sync_playwright() as pw:
         page.wait_for_selector('.answer-bar')
         print(k,page.inner_text('.answer-bar'),flush=True)
         text('.answer-bar',answer)
+        check_help()
         if k=='window':
             text('#modelInfo','Lv.12・13・23')
             click('#workGuide summary')
