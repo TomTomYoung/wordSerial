@@ -745,6 +745,7 @@
     }
 }
 #studio .build-intro summary,
+#studio .format-usage summary,
 #studio .format-example summary {
     color: var(--accent);
 }
@@ -774,8 +775,28 @@
     font-size: 1.15rem;
     font-weight: 700;
 }
-#studio .format-example .field-example {
+#studio .format-example .field-example,
+#studio .format-usage .guide {
     margin-top: 8px;
+}
+#studio .format-usage ol {
+    margin: 8px 0;
+    padding-left: 1.4em;
+}
+#studio .format-usage li::marker {
+    font-weight: 700;
+}
+#studio .condition-intro {
+    display: grid;
+    gap: 6px;
+    font-size: .94rem;
+}
+#studio .settings h3 {
+    margin: 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--rule);
+    font-size: 1rem;
+    color: var(--accent);
 }
 #studio .candidate-row {
     display: flex;
